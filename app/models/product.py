@@ -1,0 +1,33 @@
+from datetime import datetime
+
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy.orm import relationship
+
+from app.database import Base
+
+
+class Product(Base):
+    __tablename__ = "products"
+
+    id = Column("productid", Integer, primary_key=True)
+    category_id = Column(
+        "categoryid",
+        Integer,
+        ForeignKey("categories.categoryid", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    name = Column("name", String(200), nullable=False)
+    description = Column("description", Text)
+    # Деньги храним в Numeric, а не Float — см. типичные ошибки на слайде 12.
+    price = Column("price", Numeric(10, 2), nullable=False)
+    stock_quantity = Column("stockquantity", Integer, default=0)
+    image_url = Column("imageurl", String(255))
+    created_at = Column("createdat", DateTime, default=datetime.utcnow)
+
+    category = relationship("Category", back_populates="products")
+    order_items = relationship("OrderItem", back_populates="product")
+    reviews = relationship("Review", back_populates="product")
+
+    def __repr__(self) -> str:
+        return f"<Product(id={self.id}, name={self.name!r})>"
