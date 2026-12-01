@@ -18,9 +18,9 @@ from app.models import (  # noqa: F401
     Role,
     User,
 )
-from app.routers import categories, products, reviews
+from app.routers import analytics, categories, products, reviews
 
-app = FastAPI(title="Shop API", version="0.3.0")
+app = FastAPI(title="Shop API", version="0.4.0")
 
 
 def _error_payload(detail, error_code: str, **extra):
@@ -84,6 +84,7 @@ Base.metadata.create_all(bind=engine)
 app.include_router(categories.router)
 app.include_router(products.router)
 app.include_router(reviews.router)
+app.include_router(analytics.router)
 
 
 @app.get("/")

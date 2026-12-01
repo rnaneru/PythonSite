@@ -1,3 +1,5 @@
+from datetime import date
+from decimal import Decimal
 from typing import Optional
 
 from sqlalchemy.exc import IntegrityError
@@ -39,20 +41,44 @@ def list_products(
     sort_by: str,
     sort_order: str,
     category_id: Optional[int] = None,
+    category_name: Optional[str] = None,
+    min_price: Optional[Decimal] = None,
+    max_price: Optional[Decimal] = None,
+    in_stock: Optional[bool] = None,
+    created_after: Optional[date] = None,
+    created_before: Optional[date] = None,
+    search: Optional[str] = None,
 ) -> dict:
-    filters = None
+    # Проверяем границы диапазонов до запроса к БД.
+    if min_price is not None and max_price is not None and min_price > max_price:
+        raise BadRequestError(
+            "min_price не может быть больше max_price", field="max_price"
+        )
+    if created_after is not None and created_before is not None:
+        if created_after > created_before:
+            raise BadRequestError(
+                "created_after не может быть позже created_before",
+                field="created_before",
+            )
+
     if category_id is not None:
         _ensure_category_exists(db, category_id)
-        filters = {"category_id": category_id}
 
-    return product_repo.paginate(
+    return product_repo.list_filtered(
         db,
         page=page,
         per_page=per_page,
         sort_by=sort_by,
         sort_order=sort_order,
         allowed_sort_fields=ALLOWED_SORT_FIELDS,
-        filters=filters,
+        category_id=category_id,
+        category_name=category_name,
+        min_price=min_price,
+        max_price=max_price,
+        in_stock=in_stock,
+        created_after=created_after,
+        created_before=created_before,
+        search=search,
     )
 
 

@@ -1,19 +1,20 @@
-# Практическое занятие 5 — пагинация, сортировка, обработка ошибок
+# Практическое занятие 6 — фильтрация, поиск, JOIN, статистика и отчёты
 
-Проект на **Python + FastAPI + PostgreSQL + SQLAlchemy**. Улучшен CRUD API из ПЗ 4: добавлены пагинация, динамическая сортировка, метаданные и единый формат ошибок.
+Проект на **Python + FastAPI + PostgreSQL + SQLAlchemy**. Продолжение CRUD API из ПЗ 4 и пагинации/сортировки из ПЗ 5: добавлены серверные фильтры, регистронезависимый поиск, группировка и отчёты.
 
 ## Что сделано
 
-### 1. Пагинация и сортировка (GET-списки)
+### 1. Серверная фильтрация и поиск (GET-списки)
 
-Для сущностей `categories`, `products`, `reviews`:
+Все фильтры и поиск выполняются **в SQL**, порядок обработки: `filter → search → count → sort → paginate`.
 
-- `page` (по умолчанию `1`, `>= 1`)
-- `per_page` (по умолчанию `10`, от `1` до `100`)
-- `sort_by` — только из белого списка полей сущности
-- `sort_order` — `asc` или `desc`
+| Сущность | Точные фильтры | Диапазоны | Фильтр по связи | Поиск (ILIKE, ≥2 поля) |
+|---|---|---|---|---|
+| `products` | `category_id`, `in_stock` | `min_price`, `max_price`, `created_after`, `created_before` | `category_name` (JOIN `categories`) | `name`, `description` |
+| `categories` | `parent_id`, `root_only` | — | `has_products` (JOIN + `distinct()` / `~any()`) | `name`, `description` |
+| `reviews` | `product_id`, `user_id` | `min_rating`, `max_rating`, `created_after`, `created_before` | `product_name` (JOIN `products`) | `comment`, `product.name` |
 
-Ответ списка возвращается с метаданными:
+Общие параметры списков: `page`, `per_page`, `sort_by`, `sort_order` (из ПЗ 5 сохранены). Ответ:
 
 ```json
 {
@@ -25,41 +26,33 @@
 }
 ```
 
-Пример: `GET /products/?page=1&per_page=5&sort_by=name&sort_order=desc`
+Пример: `GET /products/?category_id=2&min_price=1000&search=iPhone&sort_by=price&sort_order=desc&page=1&per_page=5`
 
-### 2. Единый формат ошибок
+Валидация: `min_price <= max_price`, `min_rating <= max_rating`, `created_after <= created_before`, `search` не короче 2 символов, `sort_by` из белого списка, `per_page <= 100`. Ошибки — единый формат `error_code` (`400` / `404` / `409`).
 
-Кастомные исключения: `NotFoundError`, `ConflictError`, `BadRequestError` (`app/exceptions.py`).  
-Глобальные обработчики в `app/main.py` возвращают единый формат:
+### 2. Статистика и отчёты
 
-```json
-{
-  "detail": "...",
-  "error_code": "NOT_FOUND",
-  "entity": "Product",
-  "id": 999
-}
-```
-
-Коды: `VALIDATION_ERROR` (400), `NOT_FOUND` (404), `CONFLICT` (409), `BAD_REQUEST` (400).  
-Ошибки валидации Pydantic также возвращаются как `400` с `error_code=VALIDATION_ERROR`.
-
-### 3. Валидация
-
-- Белый список полей сортировки в сервисах (`ALLOWED_SORT_FIELDS`).
-- `per_page` ограничен сверху (`le=100`).
-- `sort_order` проверяется паттерном `^(asc|desc)$`.
-- Pydantic-поля: `price > 0`, `stock_quantity >= 0`, `rating` 1–5, ограничения длины строк.
-
-## Эндпоинты
-
-Для `categories`, `products`, `reviews` доступны CRUD-операции. Списки:
-
-| Метод | Путь | Описание |
+| Метод | Путь | Что делает |
 |---|---|---|
-| `GET` | `/categories/?page=&per_page=&sort_by=&sort_order=` | Категории с пагинацией/сортировкой |
-| `GET` | `/products/?page=&per_page=&sort_by=&sort_order=&category_id=` | Товары + фильтр по категории |
-| `GET` | `/reviews/?page=&per_page=&sort_by=&sort_order=&product_id=` | Отзывы + фильтр по товару |
+| `GET` | `/stats/overview` | `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`: товары, остатки, цены, рейтинг, выручка |
+| `GET` | `/stats/products-by-category?min_products=1` | `GROUP BY category` + `HAVING` |
+| `GET` | `/stats/orders-by-status` | `GROUP BY status`, выручка и средний чек по статусам |
+| `GET` | `/stats/top-products?limit=5` | Топ по выручке + оконная функция `RANK() OVER` |
+| `GET` | `/stats/sales-by-month` | `date_trunc('month')` + `GROUP BY` |
+
+**Важно:** сумма заказа не хранится в БД, а вычисляется как `SUM(OrderItem.unit_price × quantity)`.
+
+### 3. Индексы и оптимизация
+
+Индексы описаны в моделях и применены миграцией `migrations/006_filtering_indexes.sql`:
+
+- `ix_products_name`, `ix_products_price`, `ix_categories_name`, `ix_reviews_rating` и др.;
+- составные `idx_products_category_price`, `idx_reviews_product_rating`;
+- `pg_trgm` + GIN-индекс `idx_products_name_trgm` для `ILIKE`;
+- индексы по `order_items.orderid` / `productid` для JOIN и агрегации.
+
+Применить: `.\\venv\\Scripts\\python.exe scripts\\create_indexes.py` (`IF NOT EXISTS`, можно повторять).  
+Планы запросов: `.\\venv\\Scripts\\python.exe scripts\\explain_analyze.py`. На тестовых 15 товарах планировщик выбирает Seq Scan — это нормально; индексы начинают использоваться с ростом объёма данных.
 
 ## Запуск
 
@@ -69,21 +62,21 @@ cd "C:\main\учёба\5 семестр\РКСП\my_project"
 uvicorn app.main:app --reload
 ```
 
-Проверка:
-- `http://localhost:8000/docs` — Swagger UI
-- `http://localhost:8000/health` — проверка БД
+Проверка: `http://localhost:8000/docs`, `http://localhost:8000/health`.
 
 ## Тестирование
 
 ### Postman
 
-Коллекция: `postman/PythonSite_API.postman_collection.json`  
-Импорт в Postman, `baseUrl = http://localhost:8000`. Есть тесты на метаданные пагинации и ошибки (400/404).
+Коллекция: `postman/PythonSite_API.postman_collection.json` — CRUD, пагинация, группы **Filtering & search**, **Stats & reports**, **Validation & errors**. Переменная `baseUrl = http://localhost:8000`.
 
 ### Скрипты
 
 ```powershell
+.\venv\Scripts\python.exe scripts\create_indexes.py
+.\venv\Scripts\python.exe scripts\filter_search_test.py
 .\venv\Scripts\python.exe scripts\smoke_test.py
 .\venv\Scripts\python.exe scripts\error_cases_test.py
+.\venv\Scripts\python.exe scripts\explain_analyze.py
 .\venv\Scripts\python.exe scripts\generate_postman_collection.py
 ```

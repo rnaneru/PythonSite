@@ -14,7 +14,7 @@ class Category(Base):
         ForeignKey("categories.categoryid", ondelete="SET NULL"),
         nullable=True,
     )
-    name = Column("name", String(100), nullable=False)
+    name = Column("name", String(100), nullable=False, index=True)
     description = Column("description", Text)
 
     # Самопересекающаяся связь: категория может иметь родителя и много детей.

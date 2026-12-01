@@ -28,11 +28,25 @@ def list_categories(
     sort_order: str = Query(
         "asc", pattern="^(asc|desc)$", description="Порядок сортировки"
     ),
+    parent_id: int | None = Query(None, gt=0, description="Дочерние категории"),
+    root_only: bool | None = Query(None, description="Только корневые категории"),
+    has_products: bool | None = Query(None, description="Есть/нет товары (JOIN)"),
+    search: str | None = Query(
+        None, min_length=2, max_length=100, description="Поиск по name + description"
+    ),
     db: Session = Depends(get_db),
 ):
-    """Получить список категорий с пагинацией, сортировкой и метаданными."""
+    """Список категорий: фильтры → поиск → сортировка → пагинация."""
     return category_service.list_categories(
-        db, page=page, per_page=per_page, sort_by=sort_by, sort_order=sort_order
+        db,
+        page=page,
+        per_page=per_page,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        parent_id=parent_id,
+        root_only=root_only,
+        has_products=has_products,
+        search=search,
     )
 
 

@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Optional
 
 from sqlalchemy.exc import IntegrityError
@@ -38,20 +39,45 @@ def list_reviews(
     sort_by: str,
     sort_order: str,
     product_id: Optional[int] = None,
+    user_id: Optional[int] = None,
+    min_rating: Optional[int] = None,
+    max_rating: Optional[int] = None,
+    product_name: Optional[str] = None,
+    created_after: Optional[date] = None,
+    created_before: Optional[date] = None,
+    search: Optional[str] = None,
 ) -> dict:
-    filters = None
+    if min_rating is not None and max_rating is not None and min_rating > max_rating:
+        raise BadRequestError(
+            "min_rating не может быть больше max_rating", field="max_rating"
+        )
+    if created_after is not None and created_before is not None:
+        if created_after > created_before:
+            raise BadRequestError(
+                "created_after не может быть позже created_before",
+                field="created_before",
+            )
+
     if product_id is not None:
         _ensure_product_exists(db, product_id)
-        filters = {"product_id": product_id}
+    if user_id is not None:
+        _ensure_user_exists(db, user_id)
 
-    return review_repo.paginate(
+    return review_repo.list_filtered(
         db,
         page=page,
         per_page=per_page,
         sort_by=sort_by,
         sort_order=sort_order,
         allowed_sort_fields=ALLOWED_SORT_FIELDS,
-        filters=filters,
+        product_id=product_id,
+        user_id=user_id,
+        min_rating=min_rating,
+        max_rating=max_rating,
+        product_name=product_name,
+        created_after=created_after,
+        created_before=created_before,
+        search=search,
     )
 
 

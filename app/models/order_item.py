@@ -13,12 +13,14 @@ class OrderItem(Base):
         Integer,
         ForeignKey("orders.orderid", ondelete="CASCADE"),
         nullable=False,
+        index=True,
     )
     product_id = Column(
         "productid",
         Integer,
         ForeignKey("products.productid", ondelete="RESTRICT"),
         nullable=False,
+        index=True,
     )
     quantity = Column("quantity", Integer, nullable=False)
     # Цена фиксируется на момент покупки: менять цену товара в каталоге нельзя.

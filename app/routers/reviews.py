@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -29,9 +31,18 @@ def list_reviews(
         "asc", pattern="^(asc|desc)$", description="Порядок сортировки"
     ),
     product_id: int | None = Query(None, gt=0, description="Фильтр по товару"),
+    user_id: int | None = Query(None, gt=0, description="Фильтр по пользователю"),
+    min_rating: int | None = Query(None, ge=1, le=5, description="Рейтинг от"),
+    max_rating: int | None = Query(None, ge=1, le=5, description="Рейтинг до"),
+    product_name: str | None = Query(None, description="Название товара (JOIN)"),
+    created_after: date | None = Query(None, description="Создан после даты"),
+    created_before: date | None = Query(None, description="Создан до даты"),
+    search: str | None = Query(
+        None, min_length=2, max_length=100, description="Поиск по comment + товару"
+    ),
     db: Session = Depends(get_db),
 ):
-    """Получить список отзывов с пагинацией, сортировкой и фильтром по товару."""
+    """Список отзывов: фильтры → поиск → сортировка → пагинация."""
     return review_service.list_reviews(
         db,
         page=page,
@@ -39,6 +50,13 @@ def list_reviews(
         sort_by=sort_by,
         sort_order=sort_order,
         product_id=product_id,
+        user_id=user_id,
+        min_rating=min_rating,
+        max_rating=max_rating,
+        product_name=product_name,
+        created_after=created_after,
+        created_before=created_before,
+        search=search,
     )
 
 

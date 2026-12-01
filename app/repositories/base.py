@@ -19,17 +19,45 @@ class CRUDRepository(Generic[ModelT]):
     def get(self, db: Session, id: int) -> Optional[ModelT]:
         return db.get(self.model, id)
 
-    def paginate(
+    def build_query(
         self,
         db: Session,
+        *,
+        filters: Optional[Dict[str, Any]] = None,
+        conditions: Optional[list] = None,
+        joins: Optional[list] = None,
+        distinct: bool = False,
+    ):
+        """Собрать WHERE/JOIN на сервере БД (никогда не фильтруем в Python)."""
+        query = db.query(self.model)
+
+        for target in joins or []:
+            query = query.join(target)
+
+        for field, value in (filters or {}).items():
+            if value is not None:
+                query = query.filter(getattr(self.model, field) == value)
+
+        for condition in conditions or []:
+            if condition is not None:
+                query = query.filter(condition)
+
+        if distinct:
+            query = query.distinct()
+
+        return query
+
+    def paginate_query(
+        self,
+        query,
         *,
         page: int,
         per_page: int,
         sort_by: str,
         sort_order: str,
         allowed_sort_fields: set[str],
-        filters: Optional[Dict[str, Any]] = None,
     ) -> dict:
+        """Порядок важен: filter → search → count → sort → paginate."""
         if sort_by not in allowed_sort_fields:
             allowed = ", ".join(sorted(allowed_sort_fields))
             raise BadRequestError(
@@ -38,12 +66,7 @@ class CRUDRepository(Generic[ModelT]):
                 error_code="VALIDATION_ERROR",
             )
 
-        query = db.query(self.model)
-
-        for field, value in (filters or {}).items():
-            if value is not None:
-                query = query.filter(getattr(self.model, field) == value)
-
+        # Метаданные считаем после всех фильтров, но до LIMIT/OFFSET.
         total = query.count()
         total_pages = math.ceil(total / per_page) if total else 0
 
@@ -65,6 +88,28 @@ class CRUDRepository(Generic[ModelT]):
             "per_page": per_page,
             "total_pages": total_pages,
         }
+
+    def paginate(
+        self,
+        db: Session,
+        *,
+        page: int,
+        per_page: int,
+        sort_by: str,
+        sort_order: str,
+        allowed_sort_fields: set[str],
+        filters: Optional[Dict[str, Any]] = None,
+    ) -> dict:
+        """Обратная совместимость: простая пагинация с точными фильтрами."""
+        query = self.build_query(db, filters=filters)
+        return self.paginate_query(
+            query,
+            page=page,
+            per_page=per_page,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            allowed_sort_fields=allowed_sort_fields,
+        )
 
     def create(self, db: Session, obj_in: Dict[str, Any]) -> ModelT:
         db_obj = self.model(**obj_in)

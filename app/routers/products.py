@@ -1,3 +1,6 @@
+from datetime import date
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -28,10 +31,19 @@ def list_products(
     sort_order: str = Query(
         "asc", pattern="^(asc|desc)$", description="Порядок сортировки"
     ),
+    # Фильтры: точное совпадение, диапазоны, связь.
     category_id: int | None = Query(None, gt=0, description="Фильтр по категории"),
+    category_name: str | None = Query(None, description="Категория по названию (JOIN)"),
+    min_price: Decimal | None = Query(None, gt=0, description="Цена от"),
+    max_price: Decimal | None = Query(None, gt=0, description="Цена до"),
+    in_stock: bool | None = Query(None, description="Только в наличии / только нет"),
+    created_after: date | None = Query(None, description="Создан после даты"),
+    created_before: date | None = Query(None, description="Создан до даты"),
+    # Поиск по name + description через ILIKE.
+    search: str | None = Query(None, min_length=2, max_length=100, description="Поиск"),
     db: Session = Depends(get_db),
 ):
-    """Получить список товаров с пагинацией, сортировкой и фильтром по категории."""
+    """Список товаров: фильтры → поиск → сортировка → пагинация."""
     return product_service.list_products(
         db,
         page=page,
@@ -39,6 +51,13 @@ def list_products(
         sort_by=sort_by,
         sort_order=sort_order,
         category_id=category_id,
+        category_name=category_name,
+        min_price=min_price,
+        max_price=max_price,
+        in_stock=in_stock,
+        created_after=created_after,
+        created_before=created_before,
+        search=search,
     )
 
 

@@ -1,4 +1,4 @@
-"""Генератор коллекции Postman для ПЗ 5 (CRUD + пагинация + сортировка + ошибки)."""
+"""Генератор коллекции Postman для ПЗ 6 (CRUD + фильтры + поиск + статистика)."""
 
 import json
 import uuid
@@ -65,6 +65,16 @@ def tests_for(kind: str, variable: str = "") -> list[str]:
             'pm.test("Expected error status", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });',
             'pm.test("Has error_code", function () { pm.expect(pm.response.json()).to.have.property("error_code"); });',
         ]
+    if kind == "stats":
+        return [
+            status_test(200),
+            'pm.test("Stats is array", function () { pm.expect(pm.response.json()).to.be.an("array"); });',
+        ]
+    if kind == "stats_object":
+        return [
+            status_test(200),
+            'pm.test("Stats is object", function () { pm.expect(pm.response.json()).to.be.an("object"); });',
+        ]
     raise ValueError(kind)
 
 
@@ -77,6 +87,7 @@ def make_request(
     variable: str = "",
     body: dict | None = None,
     query: dict[str, str] | None = None,
+    extra_tests: list[str] | None = None,
 ) -> dict:
     request = {
         "method": method,
@@ -94,7 +105,10 @@ def make_request(
         "event": [
             {
                 "listen": "test",
-                "script": {"type": "text/javascript", "exec": tests_for(kind, variable)},
+                "script": {
+                    "type": "text/javascript",
+                    "exec": tests_for(kind, variable) + (extra_tests or []),
+                },
             }
         ],
         "request": request,
@@ -151,36 +165,112 @@ def crud_group(entity: str, variable: str, create_body: dict, put_body: dict, pa
     }
 
 
+filter_search_group = {
+    "name": "Filtering & search",
+    "item": [
+        make_request(
+            "Products: цена + наличие + сортировка",
+            "GET", "/products/", kind="list",
+            query={"min_price": "1000", "max_price": "20000", "in_stock": "true",
+                   "sort_by": "price", "sort_order": "desc", "per_page": "10"},
+            extra_tests=['pm.test("Price range", function () { pm.response.json().items.forEach(function (i) { pm.expect(Number(i.price)).to.be.within(1000, 20000); }); });'],
+        ),
+        make_request(
+            "Products: поиск ILIKE (name + description)",
+            "GET", "/products/", kind="list",
+            query={"search": "iPhone"},
+            extra_tests=['pm.test("Search matches", function () { pm.expect(pm.response.json().total).to.be.above(0); });'],
+        ),
+        make_request(
+            "Products: фильтр по связи (category_name)",
+            "GET", "/products/", kind="list",
+            query={"category_name": "Электроника", "per_page": "10"},
+        ),
+        make_request(
+            "Products: все параметры вместе",
+            "GET", "/products/", kind="list",
+            query={"category_id": "2", "min_price": "1000", "search": "iPhone",
+                   "sort_by": "price", "sort_order": "desc", "page": "1", "per_page": "5"},
+        ),
+        make_request(
+            "Categories: root_only + has_products",
+            "GET", "/categories/", kind="list",
+            query={"root_only": "true", "has_products": "true", "sort_by": "name"},
+        ),
+        make_request(
+            "Reviews: рейтинг + поиск",
+            "GET", "/reviews/", kind="list",
+            query={"min_rating": "4", "max_rating": "5", "search": "iPhone"},
+        ),
+        make_request(
+            "Ошибка: min_price > max_price",
+            "GET", "/products/", kind="error",
+            query={"min_price": "500", "max_price": "100"},
+        ),
+    ],
+}
+
+analytics_group = {
+    "name": "Stats & reports",
+    "item": [
+        make_request(
+            "Overview (count/sum/avg/min/max)",
+            "GET", "/stats/overview", kind="stats_object",
+            extra_tests=[
+                'pm.test("Has overview fields", function () {',
+                '  var json = pm.response.json();',
+                '  pm.expect(json).to.have.property("total_products");',
+                '  pm.expect(json).to.have.property("total_revenue");',
+                '  pm.expect(json).to.have.property("avg_rating");',
+                "});",
+            ],
+        ),
+        make_request(
+            "Products by category (GROUP BY + HAVING)",
+            "GET", "/stats/products-by-category", kind="stats",
+            query={"min_products": "1"},
+            extra_tests=['pm.test("Group has product_count", function () { pm.response.json().forEach(function (i) { pm.expect(i).to.have.property("product_count"); }); });'],
+        ),
+        make_request(
+            "Orders by status (GROUP BY)",
+            "GET", "/stats/orders-by-status", kind="stats",
+            extra_tests=['pm.test("Group has revenue", function () { pm.response.json().forEach(function (i) { pm.expect(i).to.have.property("total_revenue"); }); });'],
+        ),
+        make_request(
+            "Top products (RANK OVER)",
+            "GET", "/stats/top-products", kind="stats",
+            query={"limit": "5"},
+            extra_tests=['pm.test("Top has rank", function () { pm.response.json().forEach(function (i) { pm.expect(i).to.have.property("rank"); }); });'],
+        ),
+        make_request(
+            "Sales by month",
+            "GET", "/stats/sales-by-month", kind="stats",
+        ),
+    ],
+}
+
 errors_group = {
     "name": "Validation & errors",
     "item": [
         make_request(
             "Invalid sort_by",
-            "GET",
-            "/products/",
-            kind="error",
+            "GET", "/products/", kind="error",
             query={"sort_by": "hacker_field"},
         ),
         make_request(
             "Invalid sort_order",
-            "GET",
-            "/products/",
-            kind="error",
+            "GET", "/products/", kind="error",
             query={"sort_order": "sideways"},
         ),
         make_request(
             "Per page too large",
-            "GET",
-            "/products/",
-            kind="error",
+            "GET", "/products/", kind="error",
             query={"per_page": "999"},
         ),
         make_request("Not found category", "GET", "/categories/999999", kind="error"),
         make_request(
             "Invalid rating",
-            "POST",
-            "/reviews/",
-            kind="error",
+            "POST", "/reviews/", kind="error",
             body={"product_id": 1, "user_id": 1, "rating": 6},
         ),
     ],
@@ -189,10 +279,10 @@ errors_group = {
 collection = {
     "info": {
         "_postman_id": str(uuid.uuid4()),
-        "name": "PythonSite API — ПЗ 5 (пагинация, сортировка, ошибки)",
+        "name": "PythonSite API — ПЗ 6 (фильтрация, поиск, статистика)",
         "description": (
-            "CRUD для categories, products, reviews. "
-            "GET-списки возвращают пагинацию и метаданные. "
+            "CRUD для categories, products, reviews + пагинация/сортировка (ПЗ 5) "
+            "+ серверные фильтры, ILIKE-поиск, JOIN, GROUP BY и отчёты (ПЗ 6). "
             "Переменная baseUrl = http://localhost:8000."
         ),
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
@@ -201,6 +291,8 @@ collection = {
         crud_group("categories", "categoryId", category_create, category_put, category_patch),
         crud_group("products", "productId", product_create, product_put, product_patch),
         crud_group("reviews", "reviewId", review_create, review_put, review_patch),
+        filter_search_group,
+        analytics_group,
         errors_group,
     ],
     "variable": [

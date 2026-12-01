@@ -23,14 +23,25 @@ def list_categories(
     per_page: int,
     sort_by: str,
     sort_order: str,
+    parent_id: int | None = None,
+    root_only: bool | None = None,
+    has_products: bool | None = None,
+    search: str | None = None,
 ) -> dict:
-    return category_repo.paginate(
+    if parent_id is not None:
+        get_category_or_404(db, parent_id)
+
+    return category_repo.list_filtered(
         db,
         page=page,
         per_page=per_page,
         sort_by=sort_by,
         sort_order=sort_order,
         allowed_sort_fields=ALLOWED_SORT_FIELDS,
+        parent_id=parent_id,
+        root_only=root_only,
+        has_products=has_products,
+        search=search,
     )
 
 
