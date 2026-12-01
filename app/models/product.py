@@ -26,8 +26,10 @@ class Product(Base):
     created_at = Column("createdat", DateTime, default=datetime.utcnow)
 
     category = relationship("Category", back_populates="products")
-    order_items = relationship("OrderItem", back_populates="product")
-    reviews = relationship("Review", back_populates="product")
+    order_items = relationship(
+        "OrderItem", back_populates="product", passive_deletes=True
+    )
+    reviews = relationship("Review", back_populates="product", passive_deletes=True)
 
     def __repr__(self) -> str:
         return f"<Product(id={self.id}, name={self.name!r})>"

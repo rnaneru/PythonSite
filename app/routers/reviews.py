@@ -1,0 +1,59 @@
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.schemas.review import ReviewCreate, ReviewResponse, ReviewUpdate
+from app.services import review_service
+
+router = APIRouter(prefix="/reviews", tags=["reviews"])
+
+
+@router.post("/", response_model=ReviewResponse, status_code=status.HTTP_201_CREATED)
+def create_review(review: ReviewCreate, db: Session = Depends(get_db)):
+    """
+    Создать отзыв о товаре.
+
+    - **rating**: целое число от 1 до 5
+    - **product_id** и **user_id**: должны существовать
+    """
+    return review_service.create_review(db, review)
+
+
+@router.get("/", response_model=list[ReviewResponse])
+def list_reviews(
+    skip: int = Query(0, ge=0, description="Сколько записей пропустить"),
+    limit: int = Query(10, ge=1, le=100, description="Сколько записей вернуть"),
+    product_id: int | None = Query(None, gt=0, description="Фильтр по товару"),
+    db: Session = Depends(get_db),
+):
+    """Получить список отзывов с пагинацией и фильтром по товару."""
+    return review_service.list_reviews(db, skip, limit, product_id)
+
+
+@router.get("/{review_id}", response_model=ReviewResponse)
+def get_review(review_id: int, db: Session = Depends(get_db)):
+    """Получить отзыв по id. Если его нет — 404."""
+    return review_service.get_review_or_404(db, review_id)
+
+
+@router.put("/{review_id}", response_model=ReviewResponse)
+def replace_review(
+    review_id: int, review: ReviewCreate, db: Session = Depends(get_db)
+):
+    """Полностью заменить отзыв (PUT)."""
+    return review_service.update_review(db, review_id, review, partial=False)
+
+
+@router.patch("/{review_id}", response_model=ReviewResponse)
+def update_review(
+    review_id: int, review: ReviewUpdate, db: Session = Depends(get_db)
+):
+    """Частично обновить отзыв (PATCH)."""
+    return review_service.update_review(db, review_id, review, partial=True)
+
+
+@router.delete("/{review_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_review(review_id: int, db: Session = Depends(get_db)):
+    """Удалить отзыв."""
+    review_service.delete_review(db, review_id)
+    return None

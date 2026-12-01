@@ -24,7 +24,7 @@ class Order(Base):
     __table_args__ = (Index("idx_orders_status_date", "status", "createdat"),)
 
     user = relationship("User", back_populates="orders")
-    items = relationship("OrderItem", back_populates="order")
+    items = relationship("OrderItem", back_populates="order", passive_deletes=True)
 
     def __repr__(self) -> str:
         return f"<Order(id={self.id}, status={self.status!r})>"

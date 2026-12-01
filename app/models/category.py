@@ -19,8 +19,12 @@ class Category(Base):
 
     # Самопересекающаяся связь: категория может иметь родителя и много детей.
     parent = relationship("Category", remote_side=[id], back_populates="children")
-    children = relationship("Category", back_populates="parent")
-    products = relationship("Product", back_populates="category")
+    children = relationship(
+        "Category", back_populates="parent", passive_deletes=True
+    )
+    products = relationship(
+        "Product", back_populates="category", passive_deletes=True
+    )
 
     def __repr__(self) -> str:
         return f"<Category(id={self.id}, name={self.name!r})>"
