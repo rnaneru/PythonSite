@@ -42,6 +42,10 @@ check("удаление товара из заказа", "DELETE", "/products/1"
 check("удаление категории с товарами", "DELETE", "/categories/2", 400)
 check("категория не может быть своим родителем", "PATCH", "/categories/2", 400,
       {"parent_id": 2})
+check("невалидное поле сортировки", "GET", "/products/?sort_by=hacker_field", 400)
+check("невалидный sort_order", "GET", "/products/?sort_order=sideways", 400)
+check("слишком большой per_page", "GET", "/products/?per_page=999", 400)
+check("page меньше 1", "GET", "/categories/?page=0", 400)
 
 parent_id = None
 child_id = None

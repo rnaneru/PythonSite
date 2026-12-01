@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db
+from app.exceptions import BadRequestError, ConflictError, NotFoundError
 
 # ВАЖНО: все модели должны быть импортированы до Base.metadata.create_all(),
 # иначе SQLAlchemy не узнает о таблицах и не создаст их.
@@ -19,13 +20,62 @@ from app.models import (  # noqa: F401
 )
 from app.routers import categories, products, reviews
 
-app = FastAPI(title="Shop API", version="0.2.0")
+app = FastAPI(title="Shop API", version="0.3.0")
+
+
+def _error_payload(detail, error_code: str, **extra):
+    payload = {"detail": detail, "error_code": error_code}
+    payload.update({k: v for k, v in extra.items() if v is not None})
+    return payload
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """По требованиям занятия ошибки валидации — 400, а не 422."""
-    return JSONResponse(status_code=400, content={"detail": exc.errors()})
+    """Единый формат ошибок валидации (400 вместо 422)."""
+    return JSONResponse(
+        status_code=400,
+        content=_error_payload(
+            detail=exc.errors(),
+            error_code="VALIDATION_ERROR",
+        ),
+    )
+
+
+@app.exception_handler(NotFoundError)
+async def not_found_handler(request: Request, exc: NotFoundError):
+    return JSONResponse(
+        status_code=404,
+        content=_error_payload(
+            detail=str(exc),
+            error_code="NOT_FOUND",
+            entity=exc.entity,
+            id=exc.entity_id,
+        ),
+    )
+
+
+@app.exception_handler(ConflictError)
+async def conflict_handler(request: Request, exc: ConflictError):
+    return JSONResponse(
+        status_code=409,
+        content=_error_payload(
+            detail=exc.message,
+            error_code="CONFLICT",
+            field=exc.field,
+        ),
+    )
+
+
+@app.exception_handler(BadRequestError)
+async def bad_request_handler(request: Request, exc: BadRequestError):
+    return JSONResponse(
+        status_code=400,
+        content=_error_payload(
+            detail=exc.message,
+            error_code=exc.error_code,
+            field=exc.field,
+        ),
+    )
 
 
 # Только для разработки. В продакшене использовать миграции Alembic.
@@ -46,3 +96,4 @@ def health(db: Session = Depends(get_db)):
     """Проверка, что приложение видит базу данных."""
     db.execute(text("SELECT 1"))
     return {"status": "ok", "database": "ok"}
+

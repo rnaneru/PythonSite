@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.category import CategoryCreate, CategoryResponse, CategoryUpdate
+from app.schemas.pagination import PaginatedResponse
 from app.services import category_service
 
 router = APIRouter(prefix="/categories", tags=["categories"])
@@ -19,14 +20,20 @@ def create_category(category: CategoryCreate, db: Session = Depends(get_db)):
     return category_service.create_category(db, category)
 
 
-@router.get("/", response_model=list[CategoryResponse])
+@router.get("/", response_model=PaginatedResponse[CategoryResponse])
 def list_categories(
-    skip: int = Query(0, ge=0, description="Сколько записей пропустить"),
-    limit: int = Query(10, ge=1, le=100, description="Сколько записей вернуть"),
+    page: int = Query(1, ge=1, description="Номер страницы"),
+    per_page: int = Query(10, ge=1, le=100, description="Записей на странице"),
+    sort_by: str = Query("id", description="Поле сортировки"),
+    sort_order: str = Query(
+        "asc", pattern="^(asc|desc)$", description="Порядок сортировки"
+    ),
     db: Session = Depends(get_db),
 ):
-    """Получить список категорий с пагинацией."""
-    return category_service.list_categories(db, skip, limit)
+    """Получить список категорий с пагинацией, сортировкой и метаданными."""
+    return category_service.list_categories(
+        db, page=page, per_page=per_page, sort_by=sort_by, sort_order=sort_order
+    )
 
 
 @router.get("/{category_id}", response_model=CategoryResponse)

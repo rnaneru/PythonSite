@@ -1,25 +1,37 @@
-from typing import List
-
-from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.exceptions import BadRequestError, NotFoundError
 from app.models.category import Category
 from app.repositories.category_repository import category_repo
 from app.schemas.category import CategoryCreate, CategoryUpdate
+
+ALLOWED_SORT_FIELDS = {"id", "name", "parent_id"}
 
 
 def get_category_or_404(db: Session, category_id: int) -> Category:
     category = category_repo.get(db, category_id)
     if category is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Category not found"
-        )
+        raise NotFoundError("Category", category_id)
     return category
 
 
-def list_categories(db: Session, skip: int = 0, limit: int = 10) -> List[Category]:
-    return category_repo.list(db, skip=skip, limit=limit)
+def list_categories(
+    db: Session,
+    *,
+    page: int,
+    per_page: int,
+    sort_by: str,
+    sort_order: str,
+) -> dict:
+    return category_repo.paginate(
+        db,
+        page=page,
+        per_page=per_page,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        allowed_sort_fields=ALLOWED_SORT_FIELDS,
+    )
 
 
 def _ensure_valid_parent(
@@ -30,24 +42,24 @@ def _ensure_valid_parent(
         return
 
     if category_id is not None and parent_id == category_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Категория не может быть своим родителем",
+        raise BadRequestError(
+            message="Категория не может быть своим родителем",
+            field="parent_id",
+            error_code="VALIDATION_ERROR",
         )
 
     parent = category_repo.get(db, parent_id)
     if parent is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Parent category not found"
-        )
+        raise NotFoundError("Category", parent_id)
 
     seen: set[int] = set()
     current = parent
     while current is not None:
         if category_id is not None and current.id == category_id:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Обнаружен цикл в иерархии категорий",
+            raise BadRequestError(
+                message="Обнаружен цикл в иерархии категорий",
+                field="parent_id",
+                error_code="VALIDATION_ERROR",
             )
         if current.id in seen:
             break
@@ -61,10 +73,7 @@ def create_category(db: Session, data: CategoryCreate) -> Category:
     try:
         return category_repo.create(db, payload)
     except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Не удалось создать категорию",
-        )
+        raise BadRequestError("Не удалось создать категорию")
 
 
 def update_category(
@@ -76,10 +85,7 @@ def update_category(
     try:
         return category_repo.update(db, category, changes)
     except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Не удалось обновить категорию",
-        )
+        raise BadRequestError("Не удалось обновить категорию")
 
 
 def delete_category(db: Session, category_id: int) -> None:
@@ -87,7 +93,4 @@ def delete_category(db: Session, category_id: int) -> None:
     try:
         category_repo.delete(db, category)
     except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Нельзя удалить категорию: есть связанные товары",
-        )
+        raise BadRequestError("Нельзя удалить категорию: есть связанные товары")

@@ -1,50 +1,58 @@
-from typing import List, Optional
+from typing import Optional
 
-from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.exceptions import BadRequestError, NotFoundError
 from app.models.review import Review
 from app.repositories.product_repository import product_repo
 from app.repositories.review_repository import review_repo
 from app.repositories.user_repository import user_repo
 from app.schemas.review import ReviewCreate, ReviewUpdate
 
+ALLOWED_SORT_FIELDS = {"id", "product_id", "user_id", "rating", "created_at"}
+
 
 def get_review_or_404(db: Session, review_id: int) -> Review:
     review = review_repo.get(db, review_id)
     if review is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Review not found"
-        )
+        raise NotFoundError("Review", review_id)
     return review
 
 
 def _ensure_product_exists(db: Session, product_id: int) -> None:
     if product_repo.get(db, product_id) is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Product not found"
-        )
+        raise NotFoundError("Product", product_id)
 
 
 def _ensure_user_exists(db: Session, user_id: int) -> None:
     if user_repo.get(db, user_id) is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
-        )
+        raise NotFoundError("User", user_id)
 
 
 def list_reviews(
     db: Session,
-    skip: int = 0,
-    limit: int = 10,
+    *,
+    page: int,
+    per_page: int,
+    sort_by: str,
+    sort_order: str,
     product_id: Optional[int] = None,
-) -> List[Review]:
-    if product_id is None:
-        return review_repo.list(db, skip=skip, limit=limit)
+) -> dict:
+    filters = None
+    if product_id is not None:
+        _ensure_product_exists(db, product_id)
+        filters = {"product_id": product_id}
 
-    _ensure_product_exists(db, product_id)
-    return review_repo.list_by_product(db, product_id, skip, limit)
+    return review_repo.paginate(
+        db,
+        page=page,
+        per_page=per_page,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        allowed_sort_fields=ALLOWED_SORT_FIELDS,
+        filters=filters,
+    )
 
 
 def create_review(db: Session, data: ReviewCreate) -> Review:
@@ -54,10 +62,7 @@ def create_review(db: Session, data: ReviewCreate) -> Review:
     try:
         return review_repo.create(db, payload)
     except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Не удалось создать отзыв",
-        )
+        raise BadRequestError("Не удалось создать отзыв")
 
 
 def update_review(
@@ -71,10 +76,7 @@ def update_review(
     try:
         return review_repo.update(db, review, changes)
     except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Не удалось обновить отзыв",
-        )
+        raise BadRequestError("Не удалось обновить отзыв")
 
 
 def delete_review(db: Session, review_id: int) -> None:
@@ -82,7 +84,4 @@ def delete_review(db: Session, review_id: int) -> None:
     try:
         review_repo.delete(db, review)
     except IntegrityError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Не удалось удалить отзыв",
-        )
+        raise BadRequestError("Не удалось удалить отзыв")

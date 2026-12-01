@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.schemas.pagination import PaginatedResponse
 from app.schemas.review import ReviewCreate, ReviewResponse, ReviewUpdate
 from app.services import review_service
 
@@ -19,15 +20,26 @@ def create_review(review: ReviewCreate, db: Session = Depends(get_db)):
     return review_service.create_review(db, review)
 
 
-@router.get("/", response_model=list[ReviewResponse])
+@router.get("/", response_model=PaginatedResponse[ReviewResponse])
 def list_reviews(
-    skip: int = Query(0, ge=0, description="Сколько записей пропустить"),
-    limit: int = Query(10, ge=1, le=100, description="Сколько записей вернуть"),
+    page: int = Query(1, ge=1, description="Номер страницы"),
+    per_page: int = Query(10, ge=1, le=100, description="Записей на странице"),
+    sort_by: str = Query("id", description="Поле сортировки"),
+    sort_order: str = Query(
+        "asc", pattern="^(asc|desc)$", description="Порядок сортировки"
+    ),
     product_id: int | None = Query(None, gt=0, description="Фильтр по товару"),
     db: Session = Depends(get_db),
 ):
-    """Получить список отзывов с пагинацией и фильтром по товару."""
-    return review_service.list_reviews(db, skip, limit, product_id)
+    """Получить список отзывов с пагинацией, сортировкой и фильтром по товару."""
+    return review_service.list_reviews(
+        db,
+        page=page,
+        per_page=per_page,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        product_id=product_id,
+    )
 
 
 @router.get("/{review_id}", response_model=ReviewResponse)

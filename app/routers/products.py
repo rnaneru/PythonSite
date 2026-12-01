@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.schemas.pagination import PaginatedResponse
 from app.schemas.product import ProductCreate, ProductResponse, ProductUpdate
 from app.services import product_service
 
@@ -19,15 +20,26 @@ def create_product(product: ProductCreate, db: Session = Depends(get_db)):
     return product_service.create_product(db, product)
 
 
-@router.get("/", response_model=list[ProductResponse])
+@router.get("/", response_model=PaginatedResponse[ProductResponse])
 def list_products(
-    skip: int = Query(0, ge=0, description="Сколько записей пропустить"),
-    limit: int = Query(10, ge=1, le=100, description="Сколько записей вернуть"),
+    page: int = Query(1, ge=1, description="Номер страницы"),
+    per_page: int = Query(10, ge=1, le=100, description="Записей на странице"),
+    sort_by: str = Query("id", description="Поле сортировки"),
+    sort_order: str = Query(
+        "asc", pattern="^(asc|desc)$", description="Порядок сортировки"
+    ),
     category_id: int | None = Query(None, gt=0, description="Фильтр по категории"),
     db: Session = Depends(get_db),
 ):
-    """Получить список товаров с пагинацией и фильтром по категории."""
-    return product_service.list_products(db, skip, limit, category_id)
+    """Получить список товаров с пагинацией, сортировкой и фильтром по категории."""
+    return product_service.list_products(
+        db,
+        page=page,
+        per_page=per_page,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        category_id=category_id,
+    )
 
 
 @router.get("/{product_id}", response_model=ProductResponse)

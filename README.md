@@ -1,77 +1,89 @@
-# Практическое занятие 4 — CRUD API
+# Практическое занятие 5 — пагинация, сортировка, обработка ошибок
 
-Проект на **Python + FastAPI + PostgreSQL + SQLAlchemy**. Реализован CRUD API для интернет-магазина.
+Проект на **Python + FastAPI + PostgreSQL + SQLAlchemy**. Улучшен CRUD API из ПЗ 4: добавлены пагинация, динамическая сортировка, метаданные и единый формат ошибок.
 
 ## Что сделано
 
-Полный CRUD для **3 сущностей**: `categories`, `products`, `reviews`.
+### 1. Пагинация и сортировка (GET-списки)
 
-### Архитектура
+Для сущностей `categories`, `products`, `reviews`:
 
+- `page` (по умолчанию `1`, `>= 1`)
+- `per_page` (по умолчанию `10`, от `1` до `100`)
+- `sort_by` — только из белого списка полей сущности
+- `sort_order` — `asc` или `desc`
+
+Ответ списка возвращается с метаданными:
+
+```json
+{
+  "items": [...],
+  "total": 100,
+  "page": 1,
+  "per_page": 10,
+  "total_pages": 10
+}
 ```
-Router (Controller) → Service (бизнес-логика) → Repository (SQLAlchemy) → БД
+
+Пример: `GET /products/?page=1&per_page=5&sort_by=name&sort_order=desc`
+
+### 2. Единый формат ошибок
+
+Кастомные исключения: `NotFoundError`, `ConflictError`, `BadRequestError` (`app/exceptions.py`).  
+Глобальные обработчики в `app/main.py` возвращают единый формат:
+
+```json
+{
+  "detail": "...",
+  "error_code": "NOT_FOUND",
+  "entity": "Product",
+  "id": 999
+}
 ```
 
-- `app/routers/` — HTTP-эндпоинты, статус-коды, docstrings для Swagger.
-- `app/services/` — проверки существования, защита от циклов, обработка `IntegrityError`.
-- `app/repositories/` — `CRUDRepository` + специализированные репозитории.
-- `app/schemas/` — Pydantic v2: `Create` / `Update` / `Response`.
+Коды: `VALIDATION_ERROR` (400), `NOT_FOUND` (404), `CONFLICT` (409), `BAD_REQUEST` (400).  
+Ошибки валидации Pydantic также возвращаются как `400` с `error_code=VALIDATION_ERROR`.
 
-### Эндпоинты
+### 3. Валидация
 
-Для каждого ресурса `entity ∈ {categories, products, reviews}`:
+- Белый список полей сортировки в сервисах (`ALLOWED_SORT_FIELDS`).
+- `per_page` ограничен сверху (`le=100`).
+- `sort_order` проверяется паттерном `^(asc|desc)$`.
+- Pydantic-поля: `price > 0`, `stock_quantity >= 0`, `rating` 1–5, ограничения длины строк.
 
-| Метод | Путь | Статус |
+## Эндпоинты
+
+Для `categories`, `products`, `reviews` доступны CRUD-операции. Списки:
+
+| Метод | Путь | Описание |
 |---|---|---|
-| `POST` | `/{entity}/` | `201 Created` |
-| `GET` | `/{entity}/?skip=0&limit=10` | `200 OK` |
-| `GET` | `/{entity}/{id}` | `200 OK` / `404` |
-| `PUT` | `/{entity}/{id}` | `200 OK` / `404` |
-| `PATCH` | `/{entity}/{id}` | `200 OK` / `404` |
-| `DELETE` | `/{entity}/{id}` | `204 No Content` / `404` |
-
-Дополнительные фильтры:
-- `GET /products/?category_id=1`
-- `GET /reviews/?product_id=1`
-
-Ошибки валидации Pydantic возвращаются как `400 Bad Request` (вместо стандартного `422`).
-
-### Валидация и проверки
-
-- Ответы не содержат паролей и хэшей.
-- `price > 0`, `stock_quantity >= 0`, `rating` от 1 до 5.
-- Проверка существования `category_id`, `product_id`, `user_id`.
-- Категория не может быть своим родителем; исключаются циклы в иерархии.
-- Удаление категории с товарами и товара из заказа → `400`.
-- Пагинация `skip` / `limit` на всех списках.
+| `GET` | `/categories/?page=&per_page=&sort_by=&sort_order=` | Категории с пагинацией/сортировкой |
+| `GET` | `/products/?page=&per_page=&sort_by=&sort_order=&category_id=` | Товары + фильтр по категории |
+| `GET` | `/reviews/?page=&per_page=&sort_by=&sort_order=&product_id=` | Отзывы + фильтр по товару |
 
 ## Запуск
 
-В активированном виртуальном окружении:
-
 ```powershell
+cd "C:\main\учёба\5 семестр\РКСП\my_project"
+.\venv\Scripts\activate
 uvicorn app.main:app --reload
 ```
 
 Проверка:
-
-- `http://localhost:8000/` → `{"message": "API is running"}`
-- `http://localhost:8000/health` → `{"status": "ok", "database": "ok"}`
-- `http://localhost:8000/docs` → Swagger UI
-- `http://localhost:8000/redoc` → ReDoc
+- `http://localhost:8000/docs` — Swagger UI
+- `http://localhost:8000/health` — проверка БД
 
 ## Тестирование
 
 ### Postman
 
-Коллекция: `postman/PythonSite_API.postman_collection.json`
-
-В ней 18 запросов (по 6 на каждую сущность) с тестами статус-кодов и сохранением созданных ID в переменные коллекции. Импортируйте файл в Postman — переменная `baseUrl` уже равна `http://localhost:8000`.
+Коллекция: `postman/PythonSite_API.postman_collection.json`  
+Импорт в Postman, `baseUrl = http://localhost:8000`. Есть тесты на метаданные пагинации и ошибки (400/404).
 
 ### Скрипты
 
 ```powershell
-.\venv\Scripts\python.exe scripts\smoke_test.py        # все CRUD-эндпоинты
-.\venv\Scripts\python.exe scripts\error_cases_test.py  # 400/404 и конфликты FK
-.\venv\Scripts\python.exe scripts\generate_postman_collection.py  # регенерация коллекции
+.\venv\Scripts\python.exe scripts\smoke_test.py
+.\venv\Scripts\python.exe scripts\error_cases_test.py
+.\venv\Scripts\python.exe scripts\generate_postman_collection.py
 ```

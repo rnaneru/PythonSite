@@ -1,8 +1,8 @@
 {
   "info": {
-    "_postman_id": "907705cd-670b-4a2a-82e7-5324e5322d5d",
-    "name": "PythonSite API — CRUD (ПЗ 4)",
-    "description": "CRUD для categories, products, reviews. Переменная baseUrl по умолчанию http://localhost:8000.",
+    "_postman_id": "9f68e487-8e0b-480f-8feb-83fa19e01748",
+    "name": "PythonSite API — ПЗ 5 (пагинация, сортировка, ошибки)",
+    "description": "CRUD для categories, products, reviews. GET-списки возвращают пагинацию и метаданные. Переменная baseUrl = http://localhost:8000.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -56,7 +56,7 @@
           "response": []
         },
         {
-          "name": "List",
+          "name": "List (page/per_page/sort)",
           "event": [
             {
               "listen": "test",
@@ -64,7 +64,15 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
-                  "pm.test(\"Body is array\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });"
+                  "var json = pm.response.json();",
+                  "pm.test(\"Has pagination metadata\", function () {",
+                  "  pm.expect(json).to.have.property(\"items\");",
+                  "  pm.expect(json).to.have.property(\"total\");",
+                  "  pm.expect(json).to.have.property(\"page\");",
+                  "  pm.expect(json).to.have.property(\"per_page\");",
+                  "  pm.expect(json).to.have.property(\"total_pages\");",
+                  "});",
+                  "pm.test(\"Items is array\", function () { pm.expect(json.items).to.be.an(\"array\"); });"
                 ]
               }
             }
@@ -73,7 +81,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/categories/?skip=0&limit=10",
+              "raw": "{{baseUrl}}/categories/?page=1&per_page=10&sort_by=id&sort_order=asc",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -83,12 +91,20 @@
               ],
               "query": [
                 {
-                  "key": "skip",
-                  "value": "0"
+                  "key": "page",
+                  "value": "1"
                 },
                 {
-                  "key": "limit",
+                  "key": "per_page",
                   "value": "10"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "id"
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc"
                 }
               ]
             }
@@ -295,7 +311,7 @@
           "response": []
         },
         {
-          "name": "List",
+          "name": "List (page/per_page/sort)",
           "event": [
             {
               "listen": "test",
@@ -303,7 +319,15 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
-                  "pm.test(\"Body is array\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });"
+                  "var json = pm.response.json();",
+                  "pm.test(\"Has pagination metadata\", function () {",
+                  "  pm.expect(json).to.have.property(\"items\");",
+                  "  pm.expect(json).to.have.property(\"total\");",
+                  "  pm.expect(json).to.have.property(\"page\");",
+                  "  pm.expect(json).to.have.property(\"per_page\");",
+                  "  pm.expect(json).to.have.property(\"total_pages\");",
+                  "});",
+                  "pm.test(\"Items is array\", function () { pm.expect(json.items).to.be.an(\"array\"); });"
                 ]
               }
             }
@@ -312,7 +336,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/products/?skip=0&limit=10",
+              "raw": "{{baseUrl}}/products/?page=1&per_page=10&sort_by=id&sort_order=asc",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -322,12 +346,20 @@
               ],
               "query": [
                 {
-                  "key": "skip",
-                  "value": "0"
+                  "key": "page",
+                  "value": "1"
                 },
                 {
-                  "key": "limit",
+                  "key": "per_page",
                   "value": "10"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "id"
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc"
                 }
               ]
             }
@@ -534,7 +566,7 @@
           "response": []
         },
         {
-          "name": "List",
+          "name": "List (page/per_page/sort)",
           "event": [
             {
               "listen": "test",
@@ -542,7 +574,15 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
-                  "pm.test(\"Body is array\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });"
+                  "var json = pm.response.json();",
+                  "pm.test(\"Has pagination metadata\", function () {",
+                  "  pm.expect(json).to.have.property(\"items\");",
+                  "  pm.expect(json).to.have.property(\"total\");",
+                  "  pm.expect(json).to.have.property(\"page\");",
+                  "  pm.expect(json).to.have.property(\"per_page\");",
+                  "  pm.expect(json).to.have.property(\"total_pages\");",
+                  "});",
+                  "pm.test(\"Items is array\", function () { pm.expect(json.items).to.be.an(\"array\"); });"
                 ]
               }
             }
@@ -551,7 +591,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/reviews/?skip=0&limit=10",
+              "raw": "{{baseUrl}}/reviews/?page=1&per_page=10&sort_by=id&sort_order=asc",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -561,12 +601,20 @@
               ],
               "query": [
                 {
-                  "key": "skip",
-                  "value": "0"
+                  "key": "page",
+                  "value": "1"
                 },
                 {
-                  "key": "limit",
+                  "key": "per_page",
                   "value": "10"
+                },
+                {
+                  "key": "sort_by",
+                  "value": "id"
+                },
+                {
+                  "key": "sort_order",
+                  "value": "asc"
                 }
               ]
             }
@@ -717,6 +765,193 @@
                 "reviews",
                 "{reviewId}"
               ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Validation & errors",
+      "item": [
+        {
+          "name": "Invalid sort_by",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/?sort_by=hacker_field",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "sort_by",
+                  "value": "hacker_field"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid sort_order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/?sort_order=sideways",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "sort_order",
+                  "value": "sideways"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Per page too large",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/?per_page=999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "999"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Not found category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "999999"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid rating",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reviews/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": 1,\n  \"user_id\": 1,\n  \"rating\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []

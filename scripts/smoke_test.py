@@ -66,9 +66,11 @@ try:
         created[entity] = obj["id"]
         print(f"POST  /{entity}/ -> {status}, id={obj['id']}")
 
-        status, items = call("GET", f"/{entity}/?skip=0&limit=100")
-        assert status == 200 and any(i["id"] == obj["id"] for i in items)
-        print(f"GET   /{entity}/ -> {status}, items={len(items)}")
+        status, page = call("GET", f"/{entity}/?page=1&per_page=100&sort_by=id&sort_order=asc")
+        assert status == 200
+        assert {"items", "total", "page", "per_page", "total_pages"}.issubset(page)
+        assert any(i["id"] == obj["id"] for i in page["items"])
+        print(f"GET   /{entity}/ -> {status}, total={page['total']}")
 
         status, one = call("GET", f"/{entity}/{obj['id']}")
         assert status == 200 and one["id"] == obj["id"]
