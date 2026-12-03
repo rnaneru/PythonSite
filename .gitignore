@@ -5,6 +5,7 @@ venv/
 # Секреты и локальные настройки
 .env
 .env.*
+!**/.env.example
 
 # Python
 __pycache__/
