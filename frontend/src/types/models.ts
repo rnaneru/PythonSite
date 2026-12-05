@@ -69,20 +69,33 @@ export interface UserInput {
   role_id: number
 }
 
-export interface Order {
-  id: number
-  user_id: number
-  status: string
-  shipping_address: string
-  created_at: string
-}
-
 export interface OrderItem {
   id: number
   order_id: number
   product_id: number
   quantity: number
   unit_price: string
+}
+
+export interface Order {
+  id: number
+  user_id: number
+  status: string
+  shipping_address: string
+  created_at: string
+  items: OrderItem[]
+  total_amount: string
+}
+
+export interface OrderCheckoutItem {
+  product_id: number
+  quantity: number
+}
+
+export interface OrderCheckoutPayload {
+  user_id: number
+  shipping_address: string
+  items: OrderCheckoutItem[]
 }
 
 export interface PaginatedResponse<T> {

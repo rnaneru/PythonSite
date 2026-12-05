@@ -5,7 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db
-from app.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.exceptions import BadRequestError, BusinessError, ConflictError, NotFoundError
 
 # ВАЖНО: все модели должны быть импортированы до Base.metadata.create_all(),
 # иначе SQLAlchemy не узнает о таблицах и не создаст их.
@@ -18,9 +18,9 @@ from app.models import (  # noqa: F401
     Role,
     User,
 )
-from app.routers import analytics, categories, products, reviews
+from app.routers import analytics, categories, orders, products, reviews
 
-app = FastAPI(title="Shop API", version="0.4.0")
+app = FastAPI(title="Shop API", version="0.6.0")
 
 
 def _error_payload(detail, error_code: str, **extra):
@@ -78,12 +78,25 @@ async def bad_request_handler(request: Request, exc: BadRequestError):
     )
 
 
+@app.exception_handler(BusinessError)
+async def business_error_handler(request: Request, exc: BusinessError):
+    return JSONResponse(
+        status_code=400,
+        content=_error_payload(
+            detail=exc.message,
+            error_code=exc.error_code,
+            context=exc.context or None,
+        ),
+    )
+
+
 # Только для разработки. В продакшене использовать миграции Alembic.
 Base.metadata.create_all(bind=engine)
 
 app.include_router(categories.router)
 app.include_router(products.router)
 app.include_router(reviews.router)
+app.include_router(orders.router)
 app.include_router(analytics.router)
 
 

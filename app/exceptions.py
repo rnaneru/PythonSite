@@ -27,3 +27,35 @@ class BadRequestError(Exception):
         self.field = field
         self.error_code = error_code
         super().__init__(message)
+
+
+class BusinessError(Exception):
+    """Бизнес-ошибка: операция нарушает доменные правила."""
+
+    def __init__(self, message: str, error_code: str = "BUSINESS_ERROR", context: dict | None = None):
+        self.message = message
+        self.error_code = error_code
+        self.context = context or {}
+        super().__init__(message)
+
+
+class InsufficientStockError(BusinessError):
+    """Недостаточно товара на складе."""
+
+    def __init__(self, product_id: int, requested: int, available: int):
+        super().__init__(
+            message=f"Insufficient stock for product {product_id}: requested {requested}, available {available}",
+            error_code="INSUFFICIENT_STOCK",
+            context={"product_id": product_id, "requested": requested, "available": available},
+        )
+
+
+class InvalidOrderStateError(BusinessError):
+    """Недопустимый переход состояния заказа."""
+
+    def __init__(self, order_id: int, current_status: str, target_status: str):
+        super().__init__(
+            message=f"Cannot change order {order_id} status from '{current_status}' to '{target_status}'",
+            error_code="INVALID_ORDER_STATE",
+            context={"order_id": order_id, "current_status": current_status, "target_status": target_status},
+        )
