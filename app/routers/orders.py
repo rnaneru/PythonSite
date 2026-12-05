@@ -2,13 +2,13 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.order import OrderCheckout, OrderRead, OrderStatusUpdate
+from app.schemas.order import OrderCheckout, OrderListResponse, OrderRead, OrderStatusUpdate
 from app.services.order_service import OrderService
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
 
 
-@router.get("/", response_model=dict)
+@router.get("/", response_model=OrderListResponse)
 def list_orders(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),

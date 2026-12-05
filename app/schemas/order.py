@@ -41,3 +41,11 @@ class OrderRead(BaseModel):
     created_at: datetime
     items: list[OrderItemRead] = []
     total_amount: Decimal = Decimal("0.00")
+
+
+class OrderListResponse(BaseModel):
+    items: list[OrderRead]
+    total: int
+    page: int
+    per_page: int
+    total_pages: int
