@@ -24,9 +24,10 @@
 
 .cardValue {
   margin: 0.6rem 0 0.35rem;
-  font-size: 1.8rem;
+  font-size: 1.5rem;
   font-weight: 800;
   color: var(--color-text);
+  line-height: 1.2;
 }
 
 .cardHint {
@@ -35,41 +36,68 @@
   font-size: 0.82rem;
 }
 
-.reportsTitle {
-  margin: 0 0 0.9rem;
-  font-size: 1.2rem;
+.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #f2b8b8;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.9rem;
 }
 
-.list {
+.sections {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.25rem;
 }
 
-.report {
-  padding: 1.1rem 1.25rem;
+.section {
+  padding: 1.25rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
-.path {
-  display: inline-block;
-  padding: 0.15rem 0.45rem;
-  border-radius: 5px;
-  background: #eef4fd;
-  color: #1d3f66;
-  font-size: 0.78rem;
+.sectionTitle {
+  margin: 0 0 0.9rem;
+  font-size: 1.05rem;
 }
 
-.reportTitle {
-  margin: 0.55rem 0 0.25rem;
-  font-size: 1rem;
+.tableWrap {
+  overflow-x: auto;
 }
 
-.reportText {
-  margin: 0;
+.miniTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.miniTable th,
+.miniTable td {
+  padding: 0.55rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.miniTable th {
   color: var(--color-muted);
-  font-size: 0.87rem;
-  line-height: 1.5;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.miniTable tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.empty {
+  color: var(--color-muted);
+  margin: 0;
 }

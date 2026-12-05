@@ -18,8 +18,7 @@ interface EntityListPlaceholderProps<T> {
 }
 
 /**
- * Заготовка списка: готовая шапка и таблица,
- * данные подключим к backend API на ПЗ 8.
+ * Заготовка списка для сущностей, у которых backend ещё не реализован.
  */
 export function EntityListPlaceholder<T>({
   title,
@@ -49,7 +48,7 @@ export function EntityListPlaceholder<T>({
         columns={columns}
         data={rows}
         rowKey={rowKey}
-        emptyMessage="Данные появятся после подключения к API на ПЗ 8"
+        emptyMessage="Нет данных (backend-эндпоинт для этой сущности пока не реализован)"
       />
     </>
   )

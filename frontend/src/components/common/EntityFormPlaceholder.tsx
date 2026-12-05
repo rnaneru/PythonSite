@@ -23,8 +23,7 @@ interface EntityFormPlaceholderProps {
 }
 
 /**
- * Заготовка формы: поля и локальная валидация уже работают,
- * отправка в API будет добавлена на ПЗ 8.
+ * Заготовка формы для сущностей, у которых backend ещё не реализован.
  */
 export function EntityFormPlaceholder({
   title,
@@ -72,8 +71,8 @@ export function EntityFormPlaceholder({
 
         {submitted && (
           <p className={styles.notice} role="status">
-            Форма работает локально. Отправка данных в API появится на
-            следующем занятии.
+            Форма работает локально. Backend-эндпоинт для этой сущности пока не
+            реализован.
           </p>
         )}
 

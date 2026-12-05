@@ -1,58 +1,50 @@
-# Практическое занятие 7 — инициализация Frontend (React + TypeScript)
+# Практическое занятие 8 — интеграция Frontend с Backend API
 
-Проект магазина: **backend на FastAPI** (`app/`) и новый **SPA-фронтенд** (`frontend/`) на React + TypeScript + Vite. На этом занятии создан фундамент интерфейса: маршрутизация, Layout, страницы-заготовки, библиотека UI-компонентов и типизированный API-клиент.
+Проект магазина: **backend на FastAPI** (`app/`) и **SPA-фронтенд** на React + TypeScript + Vite (`frontend/`). В этом занятии фронтенд подключён к реальному API: списки загружают данные, работают пагинация/сортировка/фильтры, формы выполняют CRUD, ошибки показываются пользователю.
 
 ## Что сделано
 
-### 1. Инициализация проекта
+### 1. Axios-клиент и обработка ошибок
 
-- Vite + React 19 + TypeScript.
-- Установлены `react-router-dom` и `axios`.
-- Структура папок: `api/`, `components/ui/`, `components/layout/`, `components/common/`, `pages/`, `types/`, `utils/`.
-- Стилизация — **CSS Modules** (изоляция стилей компонентов).
+- `frontend/src/api/client.ts` — `axios.create` с `baseURL`, таймаутом, `Content-Type: application/json`.
+- Request-интерсептор добавляет `Authorization: Bearer <token>` из `localStorage` (задел на авторизацию).
+- `toApiError` нормализует ошибки Axios/сети в единый формат.
+- `frontend/src/utils/apiErrorHandler.ts` — преобразует ответ API в понятное сообщение (400/401/403/404/409/422/500, ошибка сети).
 
-### 2. Маршрутизация
+### 2. API-сервисы и типы
 
-`BrowserRouter` + `Routes` в `frontend/src/App.tsx`:
+- Типы моделей/пагинации: `frontend/src/types/models.ts`, `frontend/src/types/stats.ts`.
+- Сервисы: `frontend/src/api/categories.ts`, `products.ts`, `reviews.ts`, `users.ts`, `stats.ts`.
+- Методы: `list/get/create/update/remove` (для stats — отчётные эндпоинты).
 
-| Маршрут | Страница |
-|---|---|
-| `/` | Home |
-| `/categories`, `/categories/new`, `/categories/:id/edit` | Категории |
-| `/products`, `/products/new`, `/products/:id/edit` | Товары |
-| `/reviews`, `/reviews/new`, `/reviews/:id/edit` | Отзывы |
-| `/orders`, `/orders/new`, `/orders/:id/edit` | Заказы |
-| `/users`, `/users/new`, `/users/:id/edit` | Пользователи |
-| `/stats` | Статистика |
-| `*` | NotFound (404) |
+### 3. CRUD-интерфейс (3 сущности)
 
-### 3. Layout и страницы
+Реализованы для **категорий**, **товаров**, **отзывов** (backend-эндпоинты есть):
 
-- `Layout` с хедером, навигацией (`NavLink`, подсветка активного раздела) и футером.
-- `Home` — hero-блок, карточки разделов и стек проекта.
-- `NotFound` — страница 404.
-- Заготовки списков и форм для всех сущностей: таблица, шапка, кнопка создания, локально работающая форма.
+| Сущность | Список | Фильтры/поиск | Сортировка | Форма создания/редактирования | Удаление |
+|---|---|---|---|---|---|
+| Категории | `/categories` | `search`, `root_only`, `has_products` | `id`, `name`, `parent_id` | `/categories/new`, `/categories/:id/edit` | с подтверждением |
+| Товары | `/products` | `search`, `category_id`, `in_stock` | `id`, `name`, `price`, `stock_quantity` | `/products/new`, `/products/:id/edit` | с подтверждением |
+| Отзывы | `/reviews` | `search`, `product_id`, `min_rating` | `id`, `product_id`, `rating`, `created_at` | `/reviews/new`, `/reviews/:id/edit` | с подтверждением |
 
-### 4. UI-компоненты
+Для списков: загрузка из API, пагинация (`page/per_page`), сортировка по заголовкам, поиск/фильтры, состояния loading/empty/error, кнопка «Повторить».  
+Для форм: загрузка данных при редактировании, клиентская валидация, отправка в API, отображение ошибок API, редирект после успеха.
 
-| Компонент | Возможности |
-|---|---|
-| `Button` | варианты `primary`, `secondary`, `danger`, `ghost`, размеры, `isLoading` |
-| `Input` | label, error, hint, обязательность, доступность (`aria-*`) |
-| `Table<T>` | универсальная таблица, колонки с `render`, пустое состояние, загрузка |
-| `Modal` | overlay, закрытие по Escape/клику, `aria-modal` |
-| `Loader` | спиннер со статусом |
+Страницы **Users/Orders** оставлены как заготовки (backend-эндпоинты для них в проекте не реализованы).
 
-### 5. API-клиент (задел на ПЗ 8)
+### 4. Уведомления
 
-- `frontend/src/api/client.ts` — Axios с `baseURL`, таймаутом, интерсептором токена и приведением ошибок к `ApiError`.
-- Типизированные методы: `categoriesApi`, `productsApi`, `reviewsApi`, `usersApi`, `statsApi`.
-- Типы моделей и пагинации: `frontend/src/types/`.
-- Dev-прокси Vite: `/api` → `http://127.0.0.1:8000`.
+- `frontend/src/components/Notification/NotificationContext.tsx` — `NotificationProvider` + `useNotification()`.
+- Toast-уведомления `success/error/info`, автоскрытие, закрытие вручную.
+- Уведомления используются при create/update/delete и при ошибках загрузки статистики.
+
+### 5. Статистика
+
+Страница `/stats` загружает данные из `/stats/overview`, `/stats/top-products`, `/stats/products-by-category` и показывает карточки и таблицы.
 
 ## Запуск
 
-Backend (для интеграции на следующем занятии):
+Backend:
 
 ```powershell
 cd "C:\main\учёба\5 семестр\РКСП\my_project"
@@ -68,8 +60,10 @@ npm install
 npm run dev
 ```
 
-- Приложение: `http://localhost:5173`
+- Frontend: `http://localhost:5173`
 - Backend Swagger: `http://localhost:8000/docs`
+
+Vite проксирует `/api` → `http://127.0.0.1:8000` (настройка в `frontend/vite.config.ts`).
 
 ## Проверка
 
@@ -79,8 +73,4 @@ npm run lint
 npm run build
 ```
 
-Обе команды проходят без ошибок. Маршруты `/`, `/products`, `/products/1/edit`, `/users/new`, `/stats`, `/unknown` отвечают `200` (SPA fallback).
-
-## Следующее занятие
-
-Подключение к API: загрузка списков с пагинацией, CRUD-формы, обработка ошибок и уведомления.
+Обе команды проходят (`lint` — с предупреждениями, `build` — успешно). Проверена интеграция с реальным backend: список/создание/обновление/удаление для категорий, товаров и отзывов, пагинация/сортировка/фильтры, уведомления об успехе и ошибках.
