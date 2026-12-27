@@ -1,42 +1,30 @@
-# Практическое занятие 13 — аутентификация JWT и RBAC
+# Практическое занятие 14 — аудит безопасности и оптимизация
 
-Проект магазина: **backend** (FastAPI + PostgreSQL + SQLAlchemy) и **frontend** (React + TypeScript + Vite). В этом задании добавлены регистрация/логин на JWT, хэширование паролей bcrypt, ролевая модель доступа (user < manager < admin) и защита маршрутов на backend и frontend.
+Проект магазина: **backend** (FastAPI + PostgreSQL + SQLAlchemy) и **frontend** (React + TypeScript + Vite). В этом задании проведён аудит безопасности (SQLi, XSS, CSRF, IDOR), оптимизированы запросы (N+1, индексы, EXPLAIN ANALYZE) и проверены зависимости (pip-audit, npm audit). Полный отчёт: **`docs/audit_report.md`**.
 
-## Backend
+## Задание 1 — аудит безопасности
 
-### Аутентификация
+Автотест `scripts/security_audit_test.py` (TestClient, два пользователя + manager + admin):
 
-- `POST /auth/register` — регистрация (роль по умолчанию `user`), пароль хэшируется **bcrypt** (`passlib`), email уникален (409);
-- `POST /auth/login` — выдача JWT (`python-jose`, HS256, срок жизни 30 мин); одинаковое сообщение «Incorrect email or password» при неверном email и пароле (защита от перебора); заблокированный (`is_active=0`) — 403;
-- `GET /auth/me` — профиль текущего пользователя из токена;
-- `app/core/security.py` — `hash_password`, `verify_password`, `create_access_token`, `decode_token`;
-- `app/core/dependencies.py` — `get_current_user` (OAuth2 Bearer) и `require_role` с иерархией ролей;
-- секреты только в `.env`: `SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES` (в Git не попадают);
-- модель `User`: добавлено поле `is_active`; роли `user/manager/admin` — `migrations/008_auth.sql`.
+- **SQL-инъекции**: payloads (`' OR '1'='1`, `UNION SELECT`, `DROP TABLE`, `SLEEP`) в поиске товаров/категорий/отзывов и в `sort_by` — утечек нет, ORM параметризует запросы;
+- **XSS**: `<script>` в названии товара хранится как текст; React экранирует при рендере (`dangerouslySetInnerHTML` в проекте отсутствует);
+- **IDOR**: чужие заказы/профили/отзывы → 403;
+- пароли не возвращаются в ответах; токен в URL не принимается; просроченный токен → 401;
+- **CSRF** не применим: JWT в заголовке `Authorization`, не в cookies.
 
-### Защита маршрутов (RBAC)
+## Задание 2 — оптимизация запросов
 
-| Маршруты | Доступ |
-|---|---|
-| `GET /products`, `/categories`, `/reviews`, каталог | публично |
-| `POST/PUT/PATCH/DELETE /categories`, `/products` | manager+ |
-| `POST /reviews` | авторизованные (user_id из токена) |
-| `PUT/PATCH/DELETE /reviews/{id}` | владелец или admin |
-| `/orders/*` | авторизованные; список: user — только свои, manager/admin — все; доступ к заказу: владелец или manager+ |
-| `POST /orders/checkout` | **user_id берётся из JWT, не из тела запроса** |
-| `/reports/*`, `/stats/*` | manager+ |
-| `/users/*` | список/создание/удаление — admin; профиль/изменение — свой или admin (смена роли — только admin) |
+- **N+1 устранены**: PDF-счёт (`selectinload(items).joinedload(product)` + `joinedload(user)`), роль в `get_current_user` (`joinedload(User.role)`);
+- счётчик SELECT в тесте: заказы — 3, товары — 2, счёт — 3 запроса;
+- **EXPLAIN ANALYZE**: `scripts/explain_analyze.py` + планы в `scripts/reports_test.py`; на тестовом наборе все запросы < 1 мс, Seq Scan оптимален для малых таблиц; индексы готовы к росту данных;
+- **индексы**: 29 (FK, фильтры, составные, GIN pg_trgm для поиска, индексы отчётов) — `migrations/006–008`, применение `scripts/create_indexes.py`;
+- **пагинация**: везде `page/per_page`, максимум 100.
 
-Ошибки в едином формате: 401 `UNAUTHORIZED` (с `WWW-Authenticate: Bearer`), 403 `FORBIDDEN`. Защита от IDOR: чужой заказ/профиль недоступны (403).
+## Задание 3 — зависимости
 
-## Frontend
-
-- `contexts/AuthContext.tsx` — `user/token/login/register/logout/isAdmin/isManager`, восстановление профиля через `/auth/me`;
-- `api/client.ts` — интерсепторы: автоматический `Authorization: Bearer`, при 401 — очистка токена и редирект на `/login`;
-- страницы `/login` и `/register` (`pages/Auth/`), возврат на исходную страницу после входа;
-- `components/ProtectedRoute.tsx` — защита маршрутов с проверкой роли, страница `/forbidden`;
-- навигация скрывает пункты по роли; в шапке — имя пользователя, роль и кнопка «Выйти»;
-- формы заказа и отзыва больше не содержат `user_id` — он берётся из токена.
+- `pip-audit`: 4 advisory в 3 пакетах (ecdsa, python-jose, pillow), исправляющих версий пока нет; применимость к конфигурации проекта оценена в отчёте (HS256-only, секрет не публикуется, нет пользовательских изображений в PDF) — риск принят с компенсациями;
+- `npm audit`: **0 уязвимостей**;
+- `.env` не отслеживается Git (проверено).
 
 ## Запуск (Linux)
 
@@ -44,27 +32,27 @@
 cd ~/Учёба/5\ семестр/РКСП/my_project
 source .venv/bin/activate
 pip install -r requirements.txt
-# .env: DATABASE_URL и SECRET_KEY (сгенерировать: python -c "import secrets; print(secrets.token_urlsafe(32))")
-python scripts/create_indexes.py   # применит migrations/008_auth.sql (роли, is_active)
+python scripts/create_indexes.py
 uvicorn app.main:app --reload
 ```
 
-```bash
-source ~/.nvm/nvm.sh && nvm use --lts
-cd frontend && npm install && npm run dev
-```
-
-Swagger: `http://localhost:8000/docs` (кнопка Authorize: логин возвращает токен). Frontend: `http://localhost:5173`.
+Frontend: `source ~/.nvm/nvm.sh && nvm use --lts && cd frontend && npm install && npm run dev`.
 
 ## Проверка
 
 ```bash
 .venv/bin/python -m compileall app
-.venv/bin/python scripts/auth_test.py            # регистрация, логин, RBAC, IDOR, блокировка
-.venv/bin/python scripts/order_business_test.py  # бизнес-операция после рефакторинга checkout
-cd frontend && npm run build && npm run lint
+.venv/bin/python scripts/security_audit_test.py  # SQLi, XSS, IDOR, пароли, токены, N+1
+.venv/bin/python scripts/auth_test.py            # регрессия RBAC
+.venv/bin/python scripts/reports_test.py         # отчёты + EXPLAIN ANALYZE
+.venv/bin/python scripts/explain_analyze.py      # планы запросов ПЗ 6
+cd frontend && npm run build && npm run lint && npm audit
 ```
 
-`auth_test.py` (TestClient) проверяет: bcrypt и отсутствие пароля в ответах, 409 на занятый email, одинаковые сообщения при неверном email/пароле, 401 без токена, 403 user→admin-эндпоинты и user→отчёты, manager→отчёты, IDOR на чужой заказ, `user_id` из токена в checkout и отзывах, блокировку `is_active`.
+pip-audit (в отдельном окружении, чтобы не засорять venv проекта):
 
-Postman: группа **Auth & RBAC (ПЗ 13)** — Register → Login (сохраняет `accessToken`) → защищённые запросы и кейсы 401/403.
+```bash
+python3 -m venv /tmp/audit-venv
+/tmp/audit-venv/bin/pip install pip-audit
+/tmp/audit-venv/bin/pip-audit -r requirements.txt
+```

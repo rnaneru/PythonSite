@@ -2,7 +2,7 @@
 
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.security import decode_token
 from app.database import get_db
@@ -35,7 +35,8 @@ def get_current_user(
     email = payload.get("sub")
     if not email:
         raise UnauthorizedError()
-    user = db.query(User).filter(User.email == email).first()
+    # Роль грузим сразу (JOIN): иначе +1 запрос на каждый защищённый эндпоинт.
+    user = db.query(User).options(joinedload(User.role)).filter(User.email == email).first()
     if user is None:
         raise UnauthorizedError()
     if not user.is_active:
