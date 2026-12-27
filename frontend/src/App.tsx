@@ -1,10 +1,12 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
 import { CategoriesList, CategoryForm } from './pages/Categories'
+import { Dashboard } from './pages/Dashboard'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
 import { OrderForm, OrdersList } from './pages/Orders'
 import { ProductForm, ProductsList } from './pages/Products'
+import { AnalyticsReport } from './pages/Reports'
 import { ReviewForm, ReviewsList } from './pages/Reviews'
 import { Stats } from './pages/Stats'
 import { UserForm, UsersList } from './pages/Users'
@@ -37,6 +39,8 @@ function App() {
           <Route path="/users/:id/edit" element={<UserForm />} />
 
           <Route path="/stats" element={<Stats />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/reports/analytics" element={<AnalyticsReport />} />
 
           <Route path="*" element={<NotFound />} />
         </Routes>

@@ -6,12 +6,14 @@ const CURRENT_YEAR = new Date().getFullYear()
 
 const NAV_ITEMS = [
   { to: '/', label: 'Главная', end: true },
+  { to: '/dashboard', label: 'Дашборд' },
   { to: '/categories', label: 'Категории' },
   { to: '/products', label: 'Товары' },
   { to: '/reviews', label: 'Отзывы' },
   { to: '/orders', label: 'Заказы' },
   { to: '/users', label: 'Пользователи' },
   { to: '/stats', label: 'Статистика' },
+  { to: '/reports/analytics', label: 'Отчёты' },
 ]
 
 interface LayoutProps {

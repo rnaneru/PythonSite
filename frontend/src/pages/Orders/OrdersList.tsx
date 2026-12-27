@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ordersApi } from '../../api'
+import { ordersApi, reportsApi } from '../../api'
 import type { OrderQuery } from '../../api'
 import { PageHeader } from '../../components/common/PageHeader'
 import { ActiveFilters } from '../../components/common/ActiveFilters'
@@ -12,6 +12,7 @@ import type { Column } from '../../components/ui/Table'
 import { useNotification } from '../../components/Notification/NotificationContext'
 import type { Order, PaginatedResponse } from '../../types/models'
 import { handleApiError } from '../../utils/apiErrorHandler'
+import { downloadBlob } from '../../utils/download'
 import { formatDateTime, formatMoney } from '../../utils/formatters'
 import styles from '../../components/common/ListPage.module.css'
 
@@ -32,6 +33,7 @@ export function OrdersList() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [cancelingId, setCancelingId] = useState<number | null>(null)
+  const [downloadingId, setDownloadingId] = useState<number | null>(null)
 
   useEffect(() => { setStatusInput(status) }, [status])
   useEffect(() => { setUserIdInput(userId) }, [userId])
@@ -82,6 +84,18 @@ export function OrdersList() {
     }
   }
 
+  async function handleDownloadPdf(id: number) {
+    try {
+      setDownloadingId(id)
+      const blob = await reportsApi.invoicePdf(id)
+      downloadBlob(blob, `invoice_${id}.pdf`)
+    } catch (err) {
+      showNotification(handleApiError(err), 'error')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
+
   const activeFilters = useMemo<ActiveFilter[]>(() => {
     const items: ActiveFilter[] = []
     if (status) items.push({ key: 'status', label: 'Статус', value: status })
@@ -104,11 +118,16 @@ export function OrdersList() {
     { key: 'shipping_address', title: 'Адрес доставки' },
     { key: 'created_at', title: 'Создан', width: '150px', render: (o) => formatDateTime(o.created_at) },
     {
-      key: 'actions', title: 'Действия', width: '140px',
+      key: 'actions', title: 'Действия', width: '230px',
       render: (o) => (
-        <Button variant="danger" size="sm" onClick={() => void handleCancel(o.id)} disabled={cancelingId === o.id || o.status === 'Отменён' || o.status === 'cancelled'} isLoading={cancelingId === o.id}>
-          Отменить
-        </Button>
+        <div style={{ display: 'flex', gap: '0.4rem' }}>
+          <Button variant="secondary" size="sm" onClick={() => void handleDownloadPdf(o.id)} isLoading={downloadingId === o.id} disabled={downloadingId !== null}>
+            Счёт (PDF)
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => void handleCancel(o.id)} disabled={cancelingId === o.id || o.status === 'Отменён' || o.status === 'cancelled'} isLoading={cancelingId === o.id}>
+            Отменить
+          </Button>
+        </div>
       ),
     },
   ]
