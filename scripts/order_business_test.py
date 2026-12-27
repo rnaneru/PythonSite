@@ -73,7 +73,7 @@ def main():
                 OrderCheckout(
                     user_id=user_id,
                     shipping_address="Test address, too much",
-                    items=[OrderItemCreate(product_id=product_id, quantity=999999)],
+                    items=[OrderItemCreate(product_id=product_id, quantity=1000)],
                 )
             )
             raise SystemExit("ERROR: checkout should have failed")

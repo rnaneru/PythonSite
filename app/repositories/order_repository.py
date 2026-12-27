@@ -1,5 +1,5 @@
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models import Order, OrderItem, Product, User
 
@@ -36,9 +36,11 @@ class OrderRepository:
 
     def get_by_id_for_update(self, order_id: int) -> Order | None:
         """Блокирует строку заказа до конца транзакции (FOR UPDATE)."""
+        # items грузятся отдельным запросом: FOR UPDATE нельзя применять
+        # к NULL-содержащей стороне LEFT JOIN (ошибка PostgreSQL).
         stmt = (
             select(Order)
-            .options(joinedload(Order.items))
+            .options(selectinload(Order.items))
             .where(Order.id == order_id)
             .with_for_update()
         )

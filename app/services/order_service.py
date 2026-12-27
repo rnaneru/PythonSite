@@ -151,9 +151,6 @@ class OrderService:
                 raise NotFoundError("Order", order_id)
 
             current = order.status
-            if current == new_status:
-                return _serialize_order(order)
-
             allowed = ALLOWED_TRANSITIONS.get(current, set())
             if new_status not in allowed:
                 raise InvalidOrderStateError(order_id=order_id, current_status=current, target_status=new_status)
