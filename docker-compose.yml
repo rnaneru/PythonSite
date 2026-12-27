@@ -1,0 +1,54 @@
+services:
+  # СУБД PostgreSQL
+  db:
+    image: postgres:16-alpine
+    container_name: shop_db
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      POSTGRES_DB: ${DB_NAME:-shopDB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # Порт наружу не пробрасывается: на машине разработчика локальный PostgreSQL
+    # уже занимает 5432. Доступ для отладки: docker exec -it shop_db psql -U postgres -d shopDB
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-shopDB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app_network
+
+  # Backend (FastAPI)
+  app:
+    build: .
+    container_name: shop_backend
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${DB_USER:-postgres}:${DB_PASSWORD:-secret}@db:5432/${DB_NAME:-shopDB}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required (see .env.example)}
+      ALGORITHM: ${ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app_network
+
+  # Frontend (nginx: статика + прокси /api)
+  frontend:
+    build: ./frontend
+    container_name: shop_frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - app
+    networks:
+      - app_network
+
+volumes:
+  postgres_data:
+
+networks:
+  app_network:
+    driver: bridge

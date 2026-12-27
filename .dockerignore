@@ -1,0 +1,34 @@
+# Виртуальные окружения
+venv/
+.venv/
+env/
+
+# Python-кэш
+__pycache__/
+*.py[cod]
+*.so
+
+# Git и IDE
+.git/
+.gitignore
+.idea/
+.vscode/
+*.swp
+
+# Секреты
+.env
+.env.*
+!.env.example
+
+# Frontend собирается своим образом
+frontend/
+
+# Не нужно в backend-образе
+postman/
+docs/
+sql/
+*.md
+*.log
+Dockerfile
+.dockerignore
+docker-compose.yml

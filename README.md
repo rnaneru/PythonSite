@@ -1,58 +1,74 @@
-# Практическое занятие 14 — аудит безопасности и оптимизация
+# Практическое занятие 15 — контейнеризация и развёртывание (Docker)
 
-Проект магазина: **backend** (FastAPI + PostgreSQL + SQLAlchemy) и **frontend** (React + TypeScript + Vite). В этом задании проведён аудит безопасности (SQLi, XSS, CSRF, IDOR), оптимизированы запросы (N+1, индексы, EXPLAIN ANALYZE) и проверены зависимости (pip-audit, npm audit). Полный отчёт: **`docs/audit_report.md`**.
+Проект магазина: **backend** (FastAPI + PostgreSQL + SQLAlchemy), **frontend** (React + TypeScript + Vite), **СУБД** (PostgreSQL). Весь стек разворачивается одной командой `docker compose up`.
 
-## Задание 1 — аудит безопасности
+## Архитектура стека
 
-Автотест `scripts/security_audit_test.py` (TestClient, два пользователя + manager + admin):
+```
+┌──────────────────┐      ┌──────────────────┐      ┌──────────────────┐
+│ frontend (nginx) │──────│  app (FastAPI)   │──────│ db (PostgreSQL)  │
+│ :80 → localhost  │ /api │ uvicorn :8000    │      │ :5432 (внутр.)   │
+└──────────────────┘      └──────────────────┘      └──────────────────┘
+```
 
-- **SQL-инъекции**: payloads (`' OR '1'='1`, `UNION SELECT`, `DROP TABLE`, `SLEEP`) в поиске товаров/категорий/отзывов и в `sort_by` — утечек нет, ORM параметризует запросы;
-- **XSS**: `<script>` в названии товара хранится как текст; React экранирует при рендере (`dangerouslySetInnerHTML` в проекте отсутствует);
-- **IDOR**: чужие заказы/профили/отзывы → 403;
-- пароли не возвращаются в ответах; токен в URL не принимается; просроченный токен → 401;
-- **CSRF** не применим: JWT в заголовке `Authorization`, не в cookies.
+- frontend общается с backend по имени сервиса `http://app:8000` (nginx проксирует `/api/*`, снимая префикс — роутеры FastAPI без `/api`, как и в dev-прокси Vite);
+- backend подключается к БД по имени сервиса `db:5432` (`DATABASE_URL` собирается в compose);
+- данные БД живут в volume `postgres_data` и переживают `docker compose down`;
+- backend стартует только после healthcheck БД (`depends_on: condition: service_healthy`);
+- при старте backend применяет идемпотентные миграции (`scripts/create_indexes.py`: индексы + роли RBAC).
 
-## Задание 2 — оптимизация запросов
+## Файлы контейнеризации
 
-- **N+1 устранены**: PDF-счёт (`selectinload(items).joinedload(product)` + `joinedload(user)`), роль в `get_current_user` (`joinedload(User.role)`);
-- счётчик SELECT в тесте: заказы — 3, товары — 2, счёт — 3 запроса;
-- **EXPLAIN ANALYZE**: `scripts/explain_analyze.py` + планы в `scripts/reports_test.py`; на тестовом наборе все запросы < 1 мс, Seq Scan оптимален для малых таблиц; индексы готовы к росту данных;
-- **индексы**: 29 (FK, фильтры, составные, GIN pg_trgm для поиска, индексы отчётов) — `migrations/006–008`, применение `scripts/create_indexes.py`;
-- **пагинация**: везде `page/per_page`, максимум 100.
+| Файл | Назначение |
+|---|---|
+| `Dockerfile` | backend: `python:3.13-slim` + системные библиотеки WeasyPrint и шрифты DejaVu (кириллица в PDF); зависимости отдельным кэшируемым слоем; `uvicorn --host 0.0.0.0` |
+| `.dockerignore` | в контекст не попадают venv, .env, frontend, git |
+| `frontend/Dockerfile` | multi-stage: `node:22-alpine` (npm ci + build) → `nginx:alpine` (только `dist`, ~25 МБ, без node_modules и исходников) |
+| `frontend/nginx.conf` | SPA (`try_files ... /index.html`), прокси `/api/` → `app:8000/`, `/docs` и `/openapi.json`, кэш статики |
+| `docker-compose.yml` | три сервиса, сеть `app_network`, volume `postgres_data`, healthcheck БД |
+| `.env.example` | шаблон конфигурации (коммитится); реальный `.env` — нет |
 
-## Задание 3 — зависимости
+Порт контейнерной БД наружу **не пробрасывается**: на машине разработчика локальный PostgreSQL занимает 5432. Отладка: `docker exec -it shop_db psql -U postgres -d shopDB`.
 
-- `pip-audit`: 4 advisory в 3 пакетах (ecdsa, python-jose, pillow), исправляющих версий пока нет; применимость к конфигурации проекта оценена в отчёте (HS256-only, секрет не публикуется, нет пользовательских изображений в PDF) — риск принят с компенсациями;
-- `npm audit`: **0 уязвимостей**;
-- `.env` не отслеживается Git (проверено).
-
-## Запуск (Linux)
+## Запуск с нуля (Linux)
 
 ```bash
 cd ~/Учёба/5\ семестр/РКСП/my_project
-source .venv/bin/activate
-pip install -r requirements.txt
-python scripts/create_indexes.py
-uvicorn app.main:app --reload
+cp .env.example .env
+# задать в .env: SECRET_KEY (python -c "import secrets; print(secrets.token_urlsafe(32))") и DB_PASSWORD
+docker compose up --build -d
 ```
 
-Frontend: `source ~/.nvm/nvm.sh && nvm use --lts && cd frontend && npm install && npm run dev`.
+Проверка:
+
+```bash
+docker compose ps                      # db: Up (healthy), app/frontend: Up
+curl http://localhost/api/products/    # API через nginx
+curl http://localhost/api/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"demo@example.com","name":"Demo User","password":"StrongPassword123"}'
+```
+
+- Frontend: `http://localhost/` (SPA-роутинг работает при обновлении страницы);
+- API через nginx: `http://localhost/api/...` (например `/api/products/`, `/api/orders/`);
+- Swagger: `http://localhost/docs`;
+- данные сохраняются после перезапуска: `docker compose restart` (или `down` + `up` без `-v`).
+
+Остановка: `docker compose down` (данные остаются в volume); `docker compose down -v` — **удалит данные БД**.
+
+## Локальная разработка (без Docker)
+
+Backend: `source .venv/bin/activate && uvicorn app.main:app --reload` (нужен локальный PostgreSQL и `.env` с `DATABASE_URL`, `SECRET_KEY`).
+Frontend: `source ~/.nvm/nvm.sh && nvm use --lts && cd frontend && npm install && npm run dev` → `http://localhost:5173` (прокси `/api` на `:8000`).
 
 ## Проверка
 
 ```bash
-.venv/bin/python -m compileall app
-.venv/bin/python scripts/security_audit_test.py  # SQLi, XSS, IDOR, пароли, токены, N+1
-.venv/bin/python scripts/auth_test.py            # регрессия RBAC
-.venv/bin/python scripts/reports_test.py         # отчёты + EXPLAIN ANALYZE
-.venv/bin/python scripts/explain_analyze.py      # планы запросов ПЗ 6
-cd frontend && npm run build && npm run lint && npm audit
+docker compose up --build -d
+docker compose ps
+curl -s http://localhost/api/products/ | head -c 200
+curl -s -o /dev/null -w '%{http_code}' http://localhost/docs        # 200
+curl -s -o /dev/null -w '%{http_code}' http://localhost/orders      # 200 (SPA index.html)
+docker compose logs app | tail -20                                   # миграции + старт uvicorn
 ```
 
-pip-audit (в отдельном окружении, чтобы не засорять venv проекта):
-
-```bash
-python3 -m venv /tmp/audit-venv
-/tmp/audit-venv/bin/pip install pip-audit
-/tmp/audit-venv/bin/pip-audit -r requirements.txt
-```
+CORS настроен явным списком origin (`CORS_ORIGINS`, не `*`). Секреты — только в `.env` (в Git не попадает), шаблон — `.env.example`.

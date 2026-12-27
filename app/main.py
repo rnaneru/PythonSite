@@ -1,9 +1,11 @@
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.config import CORS_ORIGINS
 from app.database import Base, engine, get_db
 from app.exceptions import (
     BadRequestError,
@@ -29,6 +31,14 @@ from app.reports.router import router as reports_router
 from app.routers import analytics, auth, categories, orders, products, reviews, users
 
 app = FastAPI(title="Shop API", version="0.6.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 
 def _error_payload(detail, error_code: str, **extra):

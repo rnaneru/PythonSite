@@ -49,7 +49,9 @@ class OrderRepository:
     def get_user(self, user_id: int) -> User | None:
         return self.db.get(User, user_id)
 
-    def get_products_for_update(self, product_ids: list[int]) -> list[Product]:
+    # Аннотации строками: метод list() выше затеняет builtins.list в теле класса
+    # при энергичном вычислении аннотаций (Python < 3.14).
+    def get_products_for_update(self, product_ids: "list[int]") -> "list[Product]":
         """Блокирует товары для обновления остатков. Сортировка ID снижает риск deadlock."""
         if not product_ids:
             return []

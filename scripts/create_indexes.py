@@ -8,6 +8,9 @@ from sqlalchemy import text
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+# Импорт app.main создаёт таблицы (Base.metadata.create_all) — до индексов,
+# иначе на пустой БД CREATE INDEX падает.
+import app.main  # noqa: F401,E402
 from app.database import engine  # noqa: E402
 
 MIGRATIONS = [
