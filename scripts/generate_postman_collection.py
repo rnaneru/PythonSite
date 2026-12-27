@@ -1,4 +1,4 @@
-"""Генератор коллекции Postman для ПЗ 6 (CRUD + фильтры + поиск + статистика)."""
+"""Генератор коллекции Postman: CRUD + фильтры + поиск + статистика (ПЗ 6) + отчёты (ПЗ 11)."""
 
 import json
 import uuid
@@ -74,6 +74,11 @@ def tests_for(kind: str, variable: str = "") -> list[str]:
         return [
             status_test(200),
             'pm.test("Stats is object", function () { pm.expect(pm.response.json()).to.be.an("object"); });',
+        ]
+    if kind == "download":
+        return [
+            status_test(200),
+            'pm.test("Attachment header", function () { pm.expect(pm.response.headers.get("Content-Disposition")).to.include("attachment"); });',
         ]
     raise ValueError(kind)
 
@@ -249,6 +254,66 @@ analytics_group = {
     ],
 }
 
+reports_period = {"date_from": "2000-01-01", "date_to": "2100-01-01"}
+
+reports_group = {
+    "name": "Reports (ПЗ 11)",
+    "item": [
+        make_request(
+            "Dashboard KPI (month)",
+            "GET", "/reports/dashboard/kpi", kind="stats_object",
+            query={"period": "month"},
+            extra_tests=[
+                'pm.test("Has KPI fields", function () {',
+                '  var json = pm.response.json();',
+                '  pm.expect(json).to.have.property("total_revenue");',
+                '  pm.expect(json).to.have.property("total_orders");',
+                '  pm.expect(json).to.have.property("avg_order");',
+                '  pm.expect(json).to.have.property("new_users");',
+                "});",
+            ],
+        ),
+        make_request(
+            "Sales chart (week)",
+            "GET", "/reports/dashboard/sales-chart", kind="stats",
+            query={"period": "week"},
+            extra_tests=['pm.test("Point has date/total", function () { pm.response.json().forEach(function (p) { pm.expect(p).to.have.property("date"); pm.expect(p).to.have.property("total"); }); });'],
+        ),
+        make_request(
+            "Top products (limit 10)",
+            "GET", "/reports/dashboard/top-products", kind="stats",
+            query={"limit": "10"},
+        ),
+        make_request(
+            "Sales by category (JSON)",
+            "GET", "/reports/analytics/sales-by-category", kind="stats",
+            query=reports_period,
+            extra_tests=['pm.test("Row has category/total_amount", function () { pm.response.json().forEach(function (r) { pm.expect(r).to.have.property("category"); pm.expect(r).to.have.property("total_amount"); }); });'],
+        ),
+        make_request(
+            "Export CSV",
+            "GET", "/reports/analytics/sales-by-category/csv", kind="download",
+            query=reports_period,
+        ),
+        make_request(
+            "Export Excel",
+            "GET", "/reports/analytics/sales-by-category/excel", kind="download",
+            query=reports_period,
+        ),
+        make_request(
+            "Universal export (format=excel)",
+            "GET", "/reports/analytics/sales-by-category/export", kind="download",
+            query={**reports_period, "format": "excel"},
+        ),
+        make_request(
+            "Invoice PDF",
+            "GET", "/reports/documents/invoice/1/pdf", kind="download",
+        ),
+        make_request("Invoice: missing order", "GET", "/reports/documents/invoice/999999/pdf", kind="error"),
+        make_request("KPI: invalid period", "GET", "/reports/dashboard/kpi", kind="error", query={"period": "decade"}),
+    ],
+}
+
 errors_group = {
     "name": "Validation & errors",
     "item": [
@@ -279,10 +344,11 @@ errors_group = {
 collection = {
     "info": {
         "_postman_id": str(uuid.uuid4()),
-        "name": "PythonSite API — ПЗ 6 (фильтрация, поиск, статистика)",
+        "name": "PythonSite API — ПЗ 11 (отчёты: KPI, аналитика, экспорт, PDF)",
         "description": (
             "CRUD для categories, products, reviews + пагинация/сортировка (ПЗ 5) "
-            "+ серверные фильтры, ILIKE-поиск, JOIN, GROUP BY и отчёты (ПЗ 6). "
+            "+ серверные фильтры, ILIKE-поиск, JOIN, GROUP BY и статистика (ПЗ 6) "
+            "+ модуль отчётов: KPI-дашборд, продажи по категориям, экспорт CSV/Excel, PDF-счёт (ПЗ 11). "
             "Переменная baseUrl = http://localhost:8000."
         ),
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
@@ -293,6 +359,7 @@ collection = {
         crud_group("reviews", "reviewId", review_create, review_put, review_patch),
         filter_search_group,
         analytics_group,
+        reports_group,
         errors_group,
     ],
     "variable": [

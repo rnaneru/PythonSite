@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Счёт №{{ order.id }}</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="header">
+        <h1>Счёт №{{ order.id }}</h1>
+        <p>от {{ order.created_at.strftime('%d.%m.%Y') }}</p>
+    </div>
+    <div class="info">
+        <div class="info-row"><strong>Клиент:</strong> {{ customer.name }}</div>
+        <div class="info-row"><strong>Email:</strong> {{ customer.email }}</div>
+        <div class="info-row"><strong>Адрес доставки:</strong> {{ order.shipping_address }}</div>
+        <div class="info-row"><strong>Статус:</strong> {{ order.status }}</div>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>№</th>
+                <th>Товар</th>
+                <th>Кол-во</th>
+                <th>Цена</th>
+                <th>Сумма</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ item.product.name }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>{{ '%.2f'|format(item.unit_price) }} руб.</td>
+                <td>{{ '%.2f'|format(item.unit_price * item.quantity) }} руб.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr class="total-row">
+                <td colspan="4">ИТОГО:</td>
+                <td>{{ '%.2f'|format(total) }} руб.</td>
+            </tr>
+        </tfoot>
+    </table>
+    <div class="footer">
+        <p>Спасибо за покупку!</p>
+    </div>
+</body>
+</html>

@@ -1,8 +1,8 @@
 {
   "info": {
-    "_postman_id": "884a855a-efa9-43e1-a3c5-ffb40c100315",
-    "name": "PythonSite API — ПЗ 6 (фильтрация, поиск, статистика)",
-    "description": "CRUD для categories, products, reviews + пагинация/сортировка (ПЗ 5) + серверные фильтры, ILIKE-поиск, JOIN, GROUP BY и отчёты (ПЗ 6). Переменная baseUrl = http://localhost:8000.",
+    "_postman_id": "c5397949-b899-4308-86be-7c8aed524a6a",
+    "name": "PythonSite API — ПЗ 11 (отчёты: KPI, аналитика, экспорт, PDF)",
+    "description": "CRUD для categories, products, reviews + пагинация/сортировка (ПЗ 5) + серверные фильтры, ILIKE-поиск, JOIN, GROUP BY и статистика (ПЗ 6) + модуль отчётов: KPI-дашборд, продажи по категориям, экспорт CSV/Excel, PDF-счёт (ПЗ 11). Переменная baseUrl = http://localhost:8000.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -1315,6 +1315,405 @@
               "path": [
                 "stats",
                 "sales-by-month"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reports (ПЗ 11)",
+      "item": [
+        {
+          "name": "Dashboard KPI (month)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Stats is object\", function () { pm.expect(pm.response.json()).to.be.an(\"object\"); });",
+                  "pm.test(\"Has KPI fields\", function () {",
+                  "  var json = pm.response.json();",
+                  "  pm.expect(json).to.have.property(\"total_revenue\");",
+                  "  pm.expect(json).to.have.property(\"total_orders\");",
+                  "  pm.expect(json).to.have.property(\"avg_order\");",
+                  "  pm.expect(json).to.have.property(\"new_users\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/dashboard/kpi?period=month",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "dashboard",
+                "kpi"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "month"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sales chart (week)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Stats is array\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });",
+                  "pm.test(\"Point has date/total\", function () { pm.response.json().forEach(function (p) { pm.expect(p).to.have.property(\"date\"); pm.expect(p).to.have.property(\"total\"); }); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/dashboard/sales-chart?period=week",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "dashboard",
+                "sales-chart"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "week"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Top products (limit 10)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Stats is array\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/dashboard/top-products?limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "dashboard",
+                "top-products"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sales by category (JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Stats is array\", function () { pm.expect(pm.response.json()).to.be.an(\"array\"); });",
+                  "pm.test(\"Row has category/total_amount\", function () { pm.response.json().forEach(function (r) { pm.expect(r).to.have.property(\"category\"); pm.expect(r).to.have.property(\"total_amount\"); }); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/analytics/sales-by-category?date_from=2000-01-01&date_to=2100-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "analytics",
+                "sales-by-category"
+              ],
+              "query": [
+                {
+                  "key": "date_from",
+                  "value": "2000-01-01"
+                },
+                {
+                  "key": "date_to",
+                  "value": "2100-01-01"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Export CSV",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Attachment header\", function () { pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\"attachment\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/analytics/sales-by-category/csv?date_from=2000-01-01&date_to=2100-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "analytics",
+                "sales-by-category",
+                "csv"
+              ],
+              "query": [
+                {
+                  "key": "date_from",
+                  "value": "2000-01-01"
+                },
+                {
+                  "key": "date_to",
+                  "value": "2100-01-01"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Export Excel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Attachment header\", function () { pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\"attachment\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/analytics/sales-by-category/excel?date_from=2000-01-01&date_to=2100-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "analytics",
+                "sales-by-category",
+                "excel"
+              ],
+              "query": [
+                {
+                  "key": "date_from",
+                  "value": "2000-01-01"
+                },
+                {
+                  "key": "date_to",
+                  "value": "2100-01-01"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Universal export (format=excel)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Attachment header\", function () { pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\"attachment\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/analytics/sales-by-category/export?date_from=2000-01-01&date_to=2100-01-01&format=excel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "analytics",
+                "sales-by-category",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "date_from",
+                  "value": "2000-01-01"
+                },
+                {
+                  "key": "date_to",
+                  "value": "2100-01-01"
+                },
+                {
+                  "key": "format",
+                  "value": "excel"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Invoice PDF",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Attachment header\", function () { pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\"attachment\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/documents/invoice/1/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "documents",
+                "invoice",
+                "1",
+                "pdf"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Invoice: missing order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/documents/invoice/999999/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "documents",
+                "invoice",
+                "999999",
+                "pdf"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "KPI: invalid period",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reports/dashboard/kpi?period=decade",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "dashboard",
+                "kpi"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "decade"
+                }
               ]
             }
           },

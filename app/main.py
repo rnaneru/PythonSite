@@ -18,6 +18,7 @@ from app.models import (  # noqa: F401
     Role,
     User,
 )
+from app.reports.router import router as reports_router
 from app.routers import analytics, categories, orders, products, reviews
 
 app = FastAPI(title="Shop API", version="0.6.0")
@@ -98,6 +99,7 @@ app.include_router(products.router)
 app.include_router(reviews.router)
 app.include_router(orders.router)
 app.include_router(analytics.router)
+app.include_router(reports_router)
 
 
 @app.get("/")

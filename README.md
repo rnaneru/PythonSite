@@ -1,75 +1,91 @@
-# Практические занятия 9–10 — клиентская фильтрация и бизнес-логика
+# Практическое занятие 11 — отчёты и аналитика
 
-Проект магазина: **backend** (FastAPI + PostgreSQL + SQLAlchemy) и **frontend** (React + TypeScript + Vite).
+Проект магазина: **backend** (FastAPI + PostgreSQL + SQLAlchemy). В этом задании добавлен модуль отчётов `app/reports/`: KPI-дашборд, аналитический отчёт с GROUP BY, экспорт CSV/Excel и печатная форма (PDF-счёт). Frontend для отчётов — следующее занятие (ПЗ 12).
 
-## ПЗ 9 — клиентские фильтры, поиск, URL-состояние
+## Задание 1 — KPI для дашборда
 
-Реализовано для списков **категорий**, **товаров**, **отзывов** (`frontend/src/pages/*`):
+- `GET /reports/dashboard/kpi?period=day|week|month|year` — выручка, количество заказов, средний чек, новые пользователи за период;
+- `GET /reports/dashboard/sales-chart?period=week|month|year` — временной ряд выручки: по дням (week/month) или по месяцам (year), формат `[{date, total}]`;
+- `GET /reports/dashboard/top-products?limit=1..50` — топ товаров по выручке (переиспользует отчёт ПЗ 6 с `RANK() OVER`).
 
-- поиск с debounce (500 мс, `hooks/useDebounce.ts`);
-- фильтры в UI (select/числовые диапазоны/даты);
-- синхронизация фильтров, сортировки и страницы с URL (`useSearchParams`) — ссылку можно открыть/поделиться;
-- сброс пагинации на 1 при изменении фильтров;
-- сортировка по кликам на заголовки колонок;
-- chips активных фильтров (`components/common/ActiveFilters.tsx`) + очистка;
-- индикатор загрузки, сообщение об ошибке с повтором, пустое состояние.
+Пример ответа `/kpi?period=month`:
 
-Примеры фильтров:
-- товары: поиск, категория, наличие, цена от/до, дата создания от/до;
-- категории: поиск, root_only, has_products, parent_id;
-- отзывы: поиск, товар, оценка от/до, дата создания от/до.
+```json
+{
+  "total_revenue": "1872390.00",
+  "total_orders": 18,
+  "avg_order": "104021.67",
+  "new_users": 3,
+  "period": "month"
+}
+```
 
-## ПЗ 10 — бизнес-логика и транзакции
+## Задание 2 — аналитический отчёт и экспорт
 
-Добавлена бизнес-операция оформления заказа (backend):
+- `GET /reports/analytics/sales-by-category?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD` — продажи по категориям: `GROUP BY` + `COUNT / SUM / AVG`, сортировка по сумме DESC;
+- `GET /reports/analytics/sales-by-category/csv` — CSV с UTF-8 BOM (Excel корректно открывает кириллицу);
+- `GET /reports/analytics/sales-by-category/excel` — Excel (xlsxwriter): форматирование заголовков, денежные форматы, автоширина колонок;
+- `GET /reports/analytics/sales-by-category/export?format=json|csv|excel` — универсальный эндпоинт.
 
-- `POST /orders/checkout` — создаёт заказ атомарно:
-  - валидация пользователя/позиций;
-  - блокировка товаров `SELECT ... FOR UPDATE` (pessimistic locking);
-  - проверка остатков;
-  - создание `orders` + `order_items`;
-  - списание `stock_quantity`;
-  - `commit`; при ошибке — `rollback`.
-- `POST /orders/{id}/cancel` — отмена заказа с проверкой перехода статуса и возвратом остатков (транзакционно).
-- `PATCH /orders/{id}/status` — смена статуса с валидацией допустимых переходов.
-- `GET /orders/` / `GET /orders/{id}` — список/детали.
+Файлы отдаются через `StreamingResponse` с `Content-Disposition: attachment`.
 
-Кастомные бизнес-ошибки: `BusinessError`, `InsufficientStockError`, `InvalidOrderStateError` (`app/exceptions.py`) с обработчиком в `app/main.py`.
+## Задание 3 — печатная форма (PDF)
 
-Frontend: страница заказов подключена к API (список, фильтр по статусу/пользователю, оформление checkout, отмена).
+- `GET /reports/documents/invoice/{order_id}/pdf` — счёт по заказу: HTML-шаблон (Jinja2) → PDF (WeasyPrint). Кириллица, таблица позиций, итог. Несуществующий заказ → 404 (`NOT_FOUND`).
 
-## Запуск
+## Структура модуля
 
-Backend:
+```
+app/reports/
+├── router.py                  # HTTP-эндпоинты (/reports)
+├── schemas.py                 # KPISummary, SalesChartPoint, CategorySalesItem
+├── services/
+│   ├── dashboard_service.py   # KPI, график продаж, топ товаров
+│   ├── analytics_service.py   # продажи по категориям (GROUP BY)
+│   └── document_service.py    # данные счёта
+├── generators/
+│   ├── csv_generator.py       # CSV (BOM)
+│   ├── excel_generator.py     # Excel (xlsxwriter)
+│   └── pdf_generator.py       # Jinja2 + WeasyPrint
+└── templates/
+    ├── invoice.html           # шаблон счёта
+    └── styles.css             # стили для PDF
+```
 
-```powershell
-cd "C:\main\учёба\5 семестр\РКСП\my_project"
-.\venv\Scripts\activate
+## Бизнес-правила отчётов
+
+- выручка считается как `SUM(unit_price × quantity)` из `order_items` (поле `total_amount` в БД не хранится);
+- отменённые заказы (`Отменён` / `cancelled`) не учитываются в выручке и продажах;
+- конец периода включительно: заказы в течение всего дня `date_to` попадают в отчёт;
+- ошибки — в едином формате проекта (`error_code`): неверный период → 400 `VALIDATION_ERROR`, `date_from > date_to` → 400 `BAD_REQUEST`, нет заказа → 404 `NOT_FOUND`.
+
+## Индексы и EXPLAIN ANALYZE
+
+- `migrations/007_reports_indexes.sql`: `idx_orders_created_at` (фильтры KPI/графика по периоду), `ix_users_createdat` (KPI «новые пользователи»); применяются через `scripts/create_indexes.py` вместе с индексами ПЗ 6;
+- планы запросов отчётов выводит `scripts/reports_test.py` (EXPLAIN ANALYZE). На тестовом наборе (десятки заказов) планировщик выбирает Seq Scan — для маленьких таблиц это дешевле индекса; индексы рассчитаны на рост данных.
+
+## Запуск (Linux)
+
+```bash
+cd ~/Учёба/5\ семестр/РКСП/my_project
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Frontend:
-
-```powershell
-cd "C:\main\учёба\5 семестр\РКСП\my_project\frontend"
-npm install
-npm run dev
-```
-
-- Frontend: `http://localhost:5173`
-- Backend Swagger: `http://localhost:8000/docs`
+- В `.env` должна быть задана `DATABASE_URL`, например `postgresql://postgres:<пароль>@localhost:5432/shopDB`;
+- WeasyPrint требует системные библиотеки: `pango`, `cairo`, `gdk-pixbuf2`, `libffi` (Fedora: `sudo dnf install pango cairo gdk-pixbuf2 libffi`);
+- Swagger: `http://localhost:8000/docs`.
 
 ## Проверка
 
-```powershell
-cd frontend
-npm run build
+```bash
+.venv/bin/python -m compileall app
+.venv/bin/python scripts/create_indexes.py
+.venv/bin/python scripts/reports_test.py   # нужен запущенный PostgreSQL с данными
 ```
 
-```powershell
-cd ..
-.\venv\Scripts\python.exe -m compileall app
-.\venv\Scripts\python.exe scripts/order_business_test.py  # нужен запущенный PostgreSQL
-```
+`reports_test.py` проверяет: KPI за все периоды и сходимость среднего чека, график и топ, сходимость суммы отчёта по категориям с прямым запросом, CSV (BOM), Excel (сигнатура PK), PDF (сигнатура %PDF), 404 на несуществующий заказ, отказ при `date_from > date_to`; печатает EXPLAIN ANALYZE. Данные для проверки создаются через `POST /orders/checkout`.
 
-`npm run build` и `compileall` проходят. Тест бизнес-операции (`scripts/order_business_test.py`) требует доступную PostgreSQL из `.env`.
+Postman: коллекция `postman/PythonSite_API.postman_collection.json`, группа **Reports (ПЗ 11)** (KPI, график, топ, отчёт, CSV/Excel/PDF, кейсы ошибок). Перегенерация: `.venv/bin/python scripts/generate_postman_collection.py`.

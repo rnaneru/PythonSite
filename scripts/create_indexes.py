@@ -1,4 +1,4 @@
-"""Применить SQL-миграцию с индексами ПЗ 6 к текущей БД."""
+"""Применить SQL-миграции с индексами (ПЗ 6, ПЗ 11) к текущей БД."""
 
 import sys
 from pathlib import Path
@@ -10,7 +10,10 @@ sys.path.insert(0, str(ROOT))
 
 from app.database import engine  # noqa: E402
 
-MIGRATION = ROOT / "migrations" / "006_filtering_indexes.sql"
+MIGRATIONS = [
+    ROOT / "migrations" / "006_filtering_indexes.sql",
+    ROOT / "migrations" / "007_reports_indexes.sql",
+]
 
 
 def statements(sql: str) -> list[str]:
@@ -19,11 +22,12 @@ def statements(sql: str) -> list[str]:
 
 
 def main() -> None:
-    sql = MIGRATION.read_text(encoding="utf-8")
     with engine.begin() as connection:
-        for statement in statements(sql):
-            connection.execute(text(statement))
-            print(f"OK: {' '.join(statement.split())[:90]}")
+        for migration in MIGRATIONS:
+            sql = migration.read_text(encoding="utf-8")
+            for statement in statements(sql):
+                connection.execute(text(statement))
+                print(f"OK: {' '.join(statement.split())[:90]}")
 
     with engine.connect() as connection:
         rows = connection.execute(
