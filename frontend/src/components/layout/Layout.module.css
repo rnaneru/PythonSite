@@ -94,6 +94,38 @@
   color: #fff;
 }
 
+.userBox {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.userName {
+  color: #cfe0f5;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.userName small {
+  color: #9ec2ee;
+}
+
+.logoutButton {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 7px;
+  background: transparent;
+  color: #fff;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.logoutButton:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .main {
   flex: 1;
   padding: 2rem 1.5rem 3rem;

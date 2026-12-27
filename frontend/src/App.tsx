@@ -1,7 +1,10 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
+import { ProtectedRoute } from './components/ProtectedRoute'
+import { LoginPage, RegisterPage } from './pages/Auth'
 import { CategoriesList, CategoryForm } from './pages/Categories'
 import { Dashboard } from './pages/Dashboard'
+import { Forbidden } from './pages/Forbidden'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
 import { OrderForm, OrdersList } from './pages/Orders'
@@ -16,31 +19,40 @@ function App() {
     <BrowserRouter>
       <Layout>
         <Routes>
+          {/* Публичные маршруты */}
           <Route path="/" element={<Home />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forbidden" element={<Forbidden />} />
 
           <Route path="/categories" element={<CategoriesList />} />
-          <Route path="/categories/new" element={<CategoryForm />} />
-          <Route path="/categories/:id/edit" element={<CategoryForm />} />
-
           <Route path="/products" element={<ProductsList />} />
-          <Route path="/products/new" element={<ProductForm />} />
-          <Route path="/products/:id/edit" element={<ProductForm />} />
-
           <Route path="/reviews" element={<ReviewsList />} />
-          <Route path="/reviews/new" element={<ReviewForm />} />
-          <Route path="/reviews/:id/edit" element={<ReviewForm />} />
 
-          <Route path="/orders" element={<OrdersList />} />
-          <Route path="/orders/new" element={<OrderForm />} />
-          <Route path="/orders/:id/edit" element={<OrderForm />} />
+          {/* Редактирование каталога — manager+ */}
+          <Route path="/categories/new" element={<ProtectedRoute requiredRole="manager"><CategoryForm /></ProtectedRoute>} />
+          <Route path="/categories/:id/edit" element={<ProtectedRoute requiredRole="manager"><CategoryForm /></ProtectedRoute>} />
+          <Route path="/products/new" element={<ProtectedRoute requiredRole="manager"><ProductForm /></ProtectedRoute>} />
+          <Route path="/products/:id/edit" element={<ProtectedRoute requiredRole="manager"><ProductForm /></ProtectedRoute>} />
 
-          <Route path="/users" element={<UsersList />} />
-          <Route path="/users/new" element={<UserForm />} />
-          <Route path="/users/:id/edit" element={<UserForm />} />
+          {/* Отзывы: создание — любой авторизованный, изменение — владелец/admin (backend) */}
+          <Route path="/reviews/new" element={<ProtectedRoute><ReviewForm /></ProtectedRoute>} />
+          <Route path="/reviews/:id/edit" element={<ProtectedRoute><ReviewForm /></ProtectedRoute>} />
 
-          <Route path="/stats" element={<Stats />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/reports/analytics" element={<AnalyticsReport />} />
+          {/* Заказы — авторизованные */}
+          <Route path="/orders" element={<ProtectedRoute><OrdersList /></ProtectedRoute>} />
+          <Route path="/orders/new" element={<ProtectedRoute><OrderForm /></ProtectedRoute>} />
+          <Route path="/orders/:id/edit" element={<ProtectedRoute><OrderForm /></ProtectedRoute>} />
+
+          {/* Отчёты и статистика — manager+ */}
+          <Route path="/stats" element={<ProtectedRoute requiredRole="manager"><Stats /></ProtectedRoute>} />
+          <Route path="/dashboard" element={<ProtectedRoute requiredRole="manager"><Dashboard /></ProtectedRoute>} />
+          <Route path="/reports/analytics" element={<ProtectedRoute requiredRole="manager"><AnalyticsReport /></ProtectedRoute>} />
+
+          {/* Пользователи — admin */}
+          <Route path="/users" element={<ProtectedRoute requiredRole="admin"><UsersList /></ProtectedRoute>} />
+          <Route path="/users/new" element={<ProtectedRoute requiredRole="admin"><UserForm /></ProtectedRoute>} />
+          <Route path="/users/:id/edit" element={<ProtectedRoute requiredRole="admin"><UserForm /></ProtectedRoute>} />
 
           <Route path="*" element={<NotFound />} />
         </Routes>

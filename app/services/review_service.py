@@ -81,8 +81,9 @@ def list_reviews(
     )
 
 
-def create_review(db: Session, data: ReviewCreate) -> Review:
+def create_review(db: Session, data: ReviewCreate, user_id: int) -> Review:
     payload = data.model_dump()
+    payload["user_id"] = user_id
     _ensure_product_exists(db, payload["product_id"])
     _ensure_user_exists(db, payload["user_id"])
     try:

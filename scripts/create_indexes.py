@@ -13,6 +13,7 @@ from app.database import engine  # noqa: E402
 MIGRATIONS = [
     ROOT / "migrations" / "006_filtering_indexes.sql",
     ROOT / "migrations" / "007_reports_indexes.sql",
+    ROOT / "migrations" / "008_auth.sql",
 ]
 
 

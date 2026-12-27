@@ -29,6 +29,24 @@ class BadRequestError(Exception):
         super().__init__(message)
 
 
+class UnauthorizedError(Exception):
+    """Нет или невалиден токен аутентификации (401)."""
+
+    def __init__(self, message: str = "Could not validate credentials", error_code: str = "UNAUTHORIZED"):
+        self.message = message
+        self.error_code = error_code
+        super().__init__(message)
+
+
+class ForbiddenError(Exception):
+    """Аутентифицирован, но недостаточно прав (403)."""
+
+    def __init__(self, message: str = "Not authorized", error_code: str = "FORBIDDEN"):
+        self.message = message
+        self.error_code = error_code
+        super().__init__(message)
+
+
 class BusinessError(Exception):
     """Бизнес-ошибка: операция нарушает доменные правила."""
 

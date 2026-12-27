@@ -1,70 +1,70 @@
-# Практическое занятие 12 — frontend для отчётов
+# Практическое занятие 13 — аутентификация JWT и RBAC
 
-Проект магазина: **backend** (FastAPI + PostgreSQL + SQLAlchemy) и **frontend** (React + TypeScript + Vite). В этом задании реализован клиентский модуль отчётов поверх API из ПЗ 11 (`/reports`): дашборд с KPI и графиком, аналитический отчёт с экспортом, скачивание PDF-счёта.
+Проект магазина: **backend** (FastAPI + PostgreSQL + SQLAlchemy) и **frontend** (React + TypeScript + Vite). В этом задании добавлены регистрация/логин на JWT, хэширование паролей bcrypt, ролевая модель доступа (user < manager < admin) и защита маршрутов на backend и frontend.
 
-## Задание 1 — дашборд (`/dashboard`)
+## Backend
 
-`frontend/src/pages/Dashboard/`:
+### Аутентификация
 
-- 4 KPI-карточки (`KPICard.tsx`): выручка, количество заказов, средний чек, новые пользователи;
-- линейный график продаж на **Recharts** (`SalesChart.tsx`, `ResponsiveContainer` — адаптивная ширина);
-- переключатель периода **неделя / месяц / год**, синхронизированный с URL (`?period=...`);
-- топ-5 товаров по выручке (`TopProducts.tsx`);
-- данные загружаются параллельно (`Promise.all`: kpi + sales-chart + top-products).
+- `POST /auth/register` — регистрация (роль по умолчанию `user`), пароль хэшируется **bcrypt** (`passlib`), email уникален (409);
+- `POST /auth/login` — выдача JWT (`python-jose`, HS256, срок жизни 30 мин); одинаковое сообщение «Incorrect email or password» при неверном email и пароле (защита от перебора); заблокированный (`is_active=0`) — 403;
+- `GET /auth/me` — профиль текущего пользователя из токена;
+- `app/core/security.py` — `hash_password`, `verify_password`, `create_access_token`, `decode_token`;
+- `app/core/dependencies.py` — `get_current_user` (OAuth2 Bearer) и `require_role` с иерархией ролей;
+- секреты только в `.env`: `SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES` (в Git не попадают);
+- модель `User`: добавлено поле `is_active`; роли `user/manager/admin` — `migrations/008_auth.sql`.
 
-## Задание 2 — аналитический отчёт (`/reports/analytics`)
+### Защита маршрутов (RBAC)
 
-`frontend/src/pages/Reports/`:
+| Маршруты | Доступ |
+|---|---|
+| `GET /products`, `/categories`, `/reviews`, каталог | публично |
+| `POST/PUT/PATCH/DELETE /categories`, `/products` | manager+ |
+| `POST /reviews` | авторизованные (user_id из токена) |
+| `PUT/PATCH/DELETE /reviews/{id}` | владелец или admin |
+| `/orders/*` | авторизованные; список: user — только свои, manager/admin — все; доступ к заказу: владелец или manager+ |
+| `POST /orders/checkout` | **user_id берётся из JWT, не из тела запроса** |
+| `/reports/*`, `/stats/*` | manager+ |
+| `/users/*` | список/создание/удаление — admin; профиль/изменение — свой или admin (смена роли — только admin) |
 
-- фильтры по датам (`ReportFilters.tsx`, date picker) + быстрые диапазоны «Последние 30 дней», «Текущий год»; даты в URL (`?date_from&date_to`);
-- таблица «Продажи по категориям» (позиции, количество, сумма, средняя цена);
-- кнопки экспорта **CSV / Excel** (`ExportButtons.tsx`): скачивание через Blob (`responseType: 'blob'` + `utils/download.ts`: createObjectURL → клик → revokeObjectURL).
+Ошибки в едином формате: 401 `UNAUTHORIZED` (с `WWW-Authenticate: Bearer`), 403 `FORBIDDEN`. Защита от IDOR: чужой заказ/профиль недоступны (403).
 
-## Задание 3 — PDF-счёт
+## Frontend
 
-- в списке заказов (`pages/Orders/OrdersList.tsx`) у каждой строки кнопка **«Счёт (PDF)»**: `GET /reports/documents/invoice/{id}/pdf` → скачивание `invoice_{id}.pdf`.
-
-## Задание 4 — UX
-
-- индикаторы загрузки (`Loader`, `Table isLoading`);
-- ошибки: сообщение + кнопка «Повторить», уведомления (`NotificationContext`);
-- пустые состояния: «Нет продаж за выбранный период», «Продаж пока нет»;
-- форматирование денег и дат (`utils/formatters.ts`, `Intl` ru-RU).
-
-## API-клиент
-
-`frontend/src/api/reports.ts` — `reportsApi`: `kpi`, `salesChart`, `topProducts`, `salesByCategory`, `exportSalesCSV`, `exportSalesExcel`, `invoicePdf`. Типы ответов — `frontend/src/types/reports.ts` (деньги — строки, как сериализует FastAPI Decimal).
+- `contexts/AuthContext.tsx` — `user/token/login/register/logout/isAdmin/isManager`, восстановление профиля через `/auth/me`;
+- `api/client.ts` — интерсепторы: автоматический `Authorization: Bearer`, при 401 — очистка токена и редирект на `/login`;
+- страницы `/login` и `/register` (`pages/Auth/`), возврат на исходную страницу после входа;
+- `components/ProtectedRoute.tsx` — защита маршрутов с проверкой роли, страница `/forbidden`;
+- навигация скрывает пункты по роли; в шапке — имя пользователя, роль и кнопка «Выйти»;
+- формы заказа и отзыва больше не содержат `user_id` — он берётся из токена.
 
 ## Запуск (Linux)
-
-Backend:
 
 ```bash
 cd ~/Учёба/5\ семестр/РКСП/my_project
 source .venv/bin/activate
+pip install -r requirements.txt
+# .env: DATABASE_URL и SECRET_KEY (сгенерировать: python -c "import secrets; print(secrets.token_urlsafe(32))")
+python scripts/create_indexes.py   # применит migrations/008_auth.sql (роли, is_active)
 uvicorn app.main:app --reload
 ```
 
-Frontend (Node.js установлен через nvm):
-
 ```bash
-source ~/.nvm/nvm.sh
-nvm use --lts
-cd frontend
-npm install
-npm run dev
+source ~/.nvm/nvm.sh && nvm use --lts
+cd frontend && npm install && npm run dev
 ```
 
-- Frontend: `http://localhost:5173` (запросы `/api` проксируются Vite на `http://127.0.0.1:8000`);
-- Backend Swagger: `http://localhost:8000/docs`;
-- в `.env` backend должна быть задана `DATABASE_URL`.
+Swagger: `http://localhost:8000/docs` (кнопка Authorize: логин возвращает токен). Frontend: `http://localhost:5173`.
 
 ## Проверка
 
 ```bash
-cd frontend
-npm run build   # tsc -b && vite build
-npm run lint    # oxlint
+.venv/bin/python -m compileall app
+.venv/bin/python scripts/auth_test.py            # регистрация, логин, RBAC, IDOR, блокировка
+.venv/bin/python scripts/order_business_test.py  # бизнес-операция после рефакторинга checkout
+cd frontend && npm run build && npm run lint
 ```
 
-С запущенными backend и frontend: открыть `/dashboard` (переключить периоды), `/reports/analytics` (выбрать даты, скачать CSV/Excel), `/orders` (скачать счёт PDF). Прокси проверяется запросом `curl "http://localhost:5173/api/reports/dashboard/kpi?period=month"`.
+`auth_test.py` (TestClient) проверяет: bcrypt и отсутствие пароля в ответах, 409 на занятый email, одинаковые сообщения при неверном email/пароле, 401 без токена, 403 user→admin-эндпоинты и user→отчёты, manager→отчёты, IDOR на чужой заказ, `user_id` из токена в checkout и отзывах, блокировку `is_active`.
+
+Postman: группа **Auth & RBAC (ПЗ 13)** — Register → Login (сохраняет `accessToken`) → защищённые запросы и кейсы 401/403.

@@ -47,7 +47,6 @@ export interface Review {
 
 export interface ReviewInput {
   product_id: number
-  user_id: number
   rating: number
   comment?: string | null
 }
@@ -93,7 +92,6 @@ export interface OrderCheckoutItem {
 }
 
 export interface OrderCheckoutPayload {
-  user_id: number
   shipping_address: string
   items: OrderCheckoutItem[]
 }

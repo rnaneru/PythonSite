@@ -17,7 +17,6 @@ export function OrderForm() {
   const navigate = useNavigate()
   const showNotification = useNotification()
 
-  const [userId, setUserId] = useState('1')
   const [shippingAddress, setShippingAddress] = useState('')
   const [items, setItems] = useState<ItemRow[]>([{ product_id: '', quantity: '1' }])
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -31,7 +30,6 @@ export function OrderForm() {
 
   function validate(): boolean {
     const next: Record<string, string> = {}
-    if (!userId.trim() || Number(userId) <= 0) next.user_id = 'Укажите корректный ID пользователя'
     if (shippingAddress.trim().length < 5) next.shipping_address = 'Адрес доставки слишком короткий'
     if (items.length === 0) next.items = 'Добавьте хотя бы одну позицию'
     items.forEach((it, i) => {
@@ -48,7 +46,6 @@ export function OrderForm() {
     try {
       setLoading(true)
       const order = await ordersApi.checkout({
-        user_id: Number(userId),
         shipping_address: shippingAddress.trim(),
         items: items.map((it) => ({ product_id: Number(it.product_id), quantity: Number(it.quantity) })),
       })
@@ -73,9 +70,11 @@ export function OrderForm() {
         {errors.general && <div className={styles.error} role="alert">{errors.general}</div>}
 
         <div className={styles.grid}>
-          <Input label="ID пользователя" type="number" min={1} value={userId} onChange={setUserId} error={errors.user_id} required />
           <Input label="Адрес доставки" value={shippingAddress} onChange={setShippingAddress} error={errors.shipping_address} required placeholder="г. Москва, ул. Примерная, 1" />
         </div>
+        <p style={{ margin: 0, color: 'var(--color-muted)', fontSize: '0.85rem' }}>
+          Заказ оформляется от имени текущего пользователя (из JWT).
+        </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>

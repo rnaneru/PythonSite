@@ -20,6 +20,7 @@ class User(Base):
     email = Column("email", String(100), nullable=False, unique=True, index=True)
     password_hash = Column("passwordhash", String(255), nullable=False)
     phone = Column("phone", String(20))
+    is_active = Column("isactive", Integer, default=1, nullable=False)
     created_at = Column("createdat", DateTime, default=datetime.utcnow)
 
     role = relationship("Role", back_populates="users")

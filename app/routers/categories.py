@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import ROLE_MANAGER, require_role
 from app.database import get_db
+from app.models.user import User
 from app.schemas.category import CategoryCreate, CategoryResponse, CategoryUpdate
 from app.schemas.pagination import PaginatedResponse
 from app.services import category_service
@@ -10,7 +12,11 @@ router = APIRouter(prefix="/categories", tags=["categories"])
 
 
 @router.post("/", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
-def create_category(category: CategoryCreate, db: Session = Depends(get_db)):
+def create_category(
+    category: CategoryCreate,
+    current_user: User = Depends(require_role(ROLE_MANAGER)),
+    db: Session = Depends(get_db),
+):
     """
     Создать новую категорию.
 
@@ -58,7 +64,10 @@ def get_category(category_id: int, db: Session = Depends(get_db)):
 
 @router.put("/{category_id}", response_model=CategoryResponse)
 def replace_category(
-    category_id: int, category: CategoryCreate, db: Session = Depends(get_db)
+    category_id: int,
+    category: CategoryCreate,
+    current_user: User = Depends(require_role(ROLE_MANAGER)),
+    db: Session = Depends(get_db),
 ):
     """Полностью заменить категорию (PUT)."""
     return category_service.update_category(db, category_id, category, partial=False)
@@ -66,14 +75,21 @@ def replace_category(
 
 @router.patch("/{category_id}", response_model=CategoryResponse)
 def update_category(
-    category_id: int, category: CategoryUpdate, db: Session = Depends(get_db)
+    category_id: int,
+    category: CategoryUpdate,
+    current_user: User = Depends(require_role(ROLE_MANAGER)),
+    db: Session = Depends(get_db),
 ):
     """Частично обновить категорию (PATCH)."""
     return category_service.update_category(db, category_id, category, partial=True)
 
 
 @router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_category(category_id: int, db: Session = Depends(get_db)):
+def delete_category(
+    category_id: int,
+    current_user: User = Depends(require_role(ROLE_MANAGER)),
+    db: Session = Depends(get_db),
+):
     """Удалить категорию. Если есть товары — 400."""
     category_service.delete_category(db, category_id)
     return None

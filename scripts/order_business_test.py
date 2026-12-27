@@ -45,10 +45,10 @@ def main():
         svc = OrderService(db)
         order = svc.checkout(
             OrderCheckout(
-                user_id=user_id,
                 shipping_address="Test address, business logic check",
                 items=[OrderItemCreate(product_id=product_id, quantity=1)],
-            )
+            ),
+            user_id=user_id,
         )
         order_id = order.id
         print(f"checkout ok: order_id={order_id} status={order.status} total={order.total_amount}")
@@ -71,10 +71,10 @@ def main():
         try:
             svc.checkout(
                 OrderCheckout(
-                    user_id=user_id,
                     shipping_address="Test address, too much",
                     items=[OrderItemCreate(product_id=product_id, quantity=1000)],
-                )
+                ),
+                user_id=user_id,
             )
             raise SystemExit("ERROR: checkout should have failed")
         except BusinessError as e:

@@ -59,7 +59,7 @@ class OrderService:
             raise NotFoundError("Order", order_id)
         return _serialize_order(order)
 
-    def checkout(self, payload):
+    def checkout(self, payload, user_id: int):
         """
         Оформление заказа (сложная бизнес-операция).
 
@@ -82,9 +82,9 @@ class OrderService:
                 raise BadRequestError("Quantity must be positive", field="quantity")
             merged[item.product_id] = merged.get(item.product_id, 0) + item.quantity
 
-        user = self.repo.get_user(payload.user_id)
+        user = self.repo.get_user(user_id)
         if user is None:
-            raise NotFoundError("User", payload.user_id)
+            raise NotFoundError("User", user_id)
 
         try:
             # --- Блокировка товаров (пессимистичная) ---
@@ -105,7 +105,7 @@ class OrderService:
 
             # --- Бизнес-операция ---
             order = self.repo.create_order(
-                user_id=payload.user_id,
+                user_id=user_id,
                 shipping_address=payload.shipping_address.strip(),
                 status="Новый",
             )

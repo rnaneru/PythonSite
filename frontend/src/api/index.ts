@@ -1,4 +1,5 @@
 export { api, API_BASE_URL, cleanParams, toApiError } from './client'
+export { authApi } from './auth'
 export { categoriesApi } from './categories'
 export { ordersApi } from './orders'
 export { productsApi } from './products'

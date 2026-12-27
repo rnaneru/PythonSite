@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class ReviewBase(BaseModel):
     product_id: int = Field(gt=0)
-    user_id: int = Field(gt=0)
     rating: int = Field(ge=1, le=5)
     comment: Optional[str] = None
 
@@ -26,6 +25,7 @@ class ReviewUpdate(BaseModel):
 
 class ReviewResponse(ReviewBase):
     id: int
+    user_id: int
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

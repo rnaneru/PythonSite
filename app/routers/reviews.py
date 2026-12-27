@@ -3,7 +3,10 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import ROLE_ADMIN, ROLE_HIERARCHY, get_current_user, role_level
 from app.database import get_db
+from app.exceptions import ForbiddenError
+from app.models.user import User
 from app.schemas.pagination import PaginatedResponse
 from app.schemas.review import ReviewCreate, ReviewResponse, ReviewUpdate
 from app.services import review_service
@@ -11,15 +14,26 @@ from app.services import review_service
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
 
+def _check_review_owner(review_id: int, current_user: User, db: Session) -> None:
+    """Менять/удалять отзыв может владелец или admin."""
+    review = review_service.get_review_or_404(db, review_id)
+    if review.user_id != current_user.id and role_level(current_user) < ROLE_HIERARCHY[ROLE_ADMIN]:
+        raise ForbiddenError("Not authorized to modify this review")
+
+
 @router.post("/", response_model=ReviewResponse, status_code=status.HTTP_201_CREATED)
-def create_review(review: ReviewCreate, db: Session = Depends(get_db)):
+def create_review(
+    review: ReviewCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     """
-    Создать отзыв о товаре.
+    Создать отзыв о товаре (от имени текущего пользователя).
 
     - **rating**: целое число от 1 до 5
-    - **product_id** и **user_id**: должны существовать
+    - **product_id**: должен существовать; user_id берётся из токена
     """
-    return review_service.create_review(db, review)
+    return review_service.create_review(db, review, current_user.id)
 
 
 @router.get("/", response_model=PaginatedResponse[ReviewResponse])
@@ -68,22 +82,35 @@ def get_review(review_id: int, db: Session = Depends(get_db)):
 
 @router.put("/{review_id}", response_model=ReviewResponse)
 def replace_review(
-    review_id: int, review: ReviewCreate, db: Session = Depends(get_db)
+    review_id: int,
+    review: ReviewCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-    """Полностью заменить отзыв (PUT)."""
+    """Полностью заменить отзыв (PUT). Владелец или admin."""
+    _check_review_owner(review_id, current_user, db)
     return review_service.update_review(db, review_id, review, partial=False)
 
 
 @router.patch("/{review_id}", response_model=ReviewResponse)
 def update_review(
-    review_id: int, review: ReviewUpdate, db: Session = Depends(get_db)
+    review_id: int,
+    review: ReviewUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-    """Частично обновить отзыв (PATCH)."""
+    """Частично обновить отзыв (PATCH). Владелец или admin."""
+    _check_review_owner(review_id, current_user, db)
     return review_service.update_review(db, review_id, review, partial=True)
 
 
 @router.delete("/{review_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_review(review_id: int, db: Session = Depends(get_db)):
-    """Удалить отзыв."""
+def delete_review(
+    review_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Удалить отзыв. Владелец или admin."""
+    _check_review_owner(review_id, current_user, db)
     review_service.delete_review(db, review_id)
     return None

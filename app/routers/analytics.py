@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import ROLE_MANAGER, require_role
 from app.database import get_db
 from app.schemas.analytics import (
     CategoryStatsItem,
@@ -13,7 +14,12 @@ from app.schemas.analytics import (
 )
 from app.services import analytics_service
 
-router = APIRouter(prefix="/stats", tags=["stats"])
+# Статистика доступна manager и admin (ПЗ 13: RBAC).
+router = APIRouter(
+    prefix="/stats",
+    tags=["stats"],
+    dependencies=[Depends(require_role(ROLE_MANAGER))],
+)
 
 
 @router.get("/overview", response_model=OverviewStats)

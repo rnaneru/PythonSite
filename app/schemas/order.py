@@ -10,9 +10,8 @@ class OrderItemCreate(BaseModel):
 
 
 class OrderCheckout(BaseModel):
-    """Запрос на оформление заказа (бизнес-операция)."""
+    """Запрос на оформление заказа. user_id берётся из JWT, не из тела (ПЗ 13)."""
 
-    user_id: int = Field(gt=0)
     shipping_address: str = Field(min_length=5, max_length=500)
     items: list[OrderItemCreate] = Field(min_length=1)
 

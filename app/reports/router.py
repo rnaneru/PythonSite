@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import ROLE_MANAGER, require_role
 from app.database import get_db
 from app.reports.generators.csv_generator import CSVGenerator
 from app.reports.generators.excel_generator import ExcelGenerator
@@ -15,7 +16,12 @@ from app.reports.services.dashboard_service import DashboardService
 from app.reports.services.document_service import DocumentService
 from app.schemas.analytics import TopProductItem
 
-router = APIRouter(prefix="/reports", tags=["reports"])
+# Отчёты доступны manager и admin (ПЗ 13: RBAC).
+router = APIRouter(
+    prefix="/reports",
+    tags=["reports"],
+    dependencies=[Depends(require_role(ROLE_MANAGER))],
+)
 
 CATEGORY_HEADERS = ["category", "items_count", "total_quantity", "total_amount", "avg_price"]
 EXCEL_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

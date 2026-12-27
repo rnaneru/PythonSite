@@ -80,6 +80,20 @@ def tests_for(kind: str, variable: str = "") -> list[str]:
             status_test(200),
             'pm.test("Attachment header", function () { pm.expect(pm.response.headers.get("Content-Disposition")).to.include("attachment"); });',
         ]
+    if kind == "register":
+        return [
+            status_test(201),
+            'var json = pm.response.json();',
+            'pm.collectionVariables.set("authEmail", json.email);',
+            'pm.test("No password in response", function () { pm.expect(json).to.not.have.property("password_hash"); });',
+        ]
+    if kind == "login":
+        return [
+            status_test(200),
+            'var json = pm.response.json();',
+            'pm.collectionVariables.set("accessToken", json.access_token);',
+            'pm.test("Token returned", function () { pm.expect(json.access_token).to.be.a("string"); });',
+        ]
     raise ValueError(kind)
 
 
@@ -93,10 +107,14 @@ def make_request(
     body: dict | None = None,
     query: dict[str, str] | None = None,
     extra_tests: list[str] | None = None,
+    bearer: bool = False,
 ) -> dict:
+    headers = [{"key": "Content-Type", "value": "application/json"}] if body else []
+    if bearer:
+        headers.append({"key": "Authorization", "value": "Bearer {{accessToken}}"})
     request = {
         "method": method,
-        "header": [{"key": "Content-Type", "value": "application/json"}] if body else [],
+        "header": headers,
         "url": make_url(path, query),
     }
     if body is not None:
@@ -314,6 +332,32 @@ reports_group = {
     ],
 }
 
+auth_group = {
+    "name": "Auth & RBAC (ПЗ 13)",
+    "item": [
+        make_request(
+            "Register",
+            "POST", "/auth/register", kind="register",
+            body={"email": "postman_{{$timestamp}}@example.com", "name": "Postman User", "password": "StrongPassword123"},
+        ),
+        make_request(
+            "Login (save token)",
+            "POST", "/auth/login", kind="login",
+            body={"email": "{{authEmail}}", "password": "StrongPassword123"},
+        ),
+        make_request("Me", "GET", "/auth/me", kind="stats_object", bearer=True),
+        make_request("My orders", "GET", "/orders/", kind="list", bearer=True),
+        make_request("KPI as regular user -> 403", "GET", "/reports/dashboard/kpi", kind="error", bearer=True, query={"period": "month"}),
+        make_request("Orders without token -> 401", "GET", "/orders/", kind="error"),
+        make_request("Users as regular user -> 403", "GET", "/users/", kind="error", bearer=True),
+        make_request(
+            "Login wrong password -> 401",
+            "POST", "/auth/login", kind="error",
+            body={"email": "{{authEmail}}", "password": "WrongPassword1"},
+        ),
+    ],
+}
+
 errors_group = {
     "name": "Validation & errors",
     "item": [
@@ -344,12 +388,13 @@ errors_group = {
 collection = {
     "info": {
         "_postman_id": str(uuid.uuid4()),
-        "name": "PythonSite API — ПЗ 11 (отчёты: KPI, аналитика, экспорт, PDF)",
+        "name": "PythonSite API — ПЗ 13 (JWT, RBAC + отчёты)",
         "description": (
             "CRUD для categories, products, reviews + пагинация/сортировка (ПЗ 5) "
             "+ серверные фильтры, ILIKE-поиск, JOIN, GROUP BY и статистика (ПЗ 6) "
-            "+ модуль отчётов: KPI-дашборд, продажи по категориям, экспорт CSV/Excel, PDF-счёт (ПЗ 11). "
-            "Переменная baseUrl = http://localhost:8000."
+            "+ модуль отчётов: KPI-дашборд, продажи по категориям, экспорт CSV/Excel, PDF-счёт (ПЗ 11) "
+            "+ аутентификация JWT и RBAC user/manager/admin (ПЗ 13). "
+            "Переменная baseUrl = http://localhost:8000. Группа Auth: Register → Login сохраняет accessToken."
         ),
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     },
@@ -360,10 +405,13 @@ collection = {
         filter_search_group,
         analytics_group,
         reports_group,
+        auth_group,
         errors_group,
     ],
     "variable": [
         {"key": "baseUrl", "value": "http://localhost:8000"},
+        {"key": "authEmail", "value": ""},
+        {"key": "accessToken", "value": ""},
         {"key": "categoryId", "value": "1"},
         {"key": "productId", "value": "1"},
         {"key": "reviewId", "value": "1"},

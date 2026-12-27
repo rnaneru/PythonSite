@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { authStorage } from '../utils/auth'
 
 /**
  * В dev-режиме используется прокси Vite: /api -> http://127.0.0.1:8000.
@@ -28,13 +29,30 @@ interface ErrorPayload {
 }
 
 api.interceptors.request.use((config) => {
-  // Задел на авторизацию: токен появится на следующих занятиях.
-  const token = localStorage.getItem('access_token')
+  const token = authStorage.getToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })
+
+// 401 вне auth-эндпоинтов: токен истёк/невалиден — logout и редирект на логин.
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      !error.config?.url?.includes('/auth/')
+    ) {
+      authStorage.removeToken()
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+    }
+    return Promise.reject(error)
+  },
+)
 
 /** Привести любую ошибку Axios/Fetch к единому виду. */
 export function toApiError(error: unknown): ApiError {

@@ -1,8 +1,8 @@
 {
   "info": {
-    "_postman_id": "c5397949-b899-4308-86be-7c8aed524a6a",
-    "name": "PythonSite API — ПЗ 11 (отчёты: KPI, аналитика, экспорт, PDF)",
-    "description": "CRUD для categories, products, reviews + пагинация/сортировка (ПЗ 5) + серверные фильтры, ILIKE-поиск, JOIN, GROUP BY и статистика (ПЗ 6) + модуль отчётов: KPI-дашборд, продажи по категориям, экспорт CSV/Excel, PDF-счёт (ПЗ 11). Переменная baseUrl = http://localhost:8000.",
+    "_postman_id": "8b2bebdd-cd24-4809-ad47-48005134eb59",
+    "name": "PythonSite API — ПЗ 13 (JWT, RBAC + отчёты)",
+    "description": "CRUD для categories, products, reviews + пагинация/сортировка (ПЗ 5) + серверные фильтры, ILIKE-поиск, JOIN, GROUP BY и статистика (ПЗ 6) + модуль отчётов: KPI-дашборд, продажи по категориям, экспорт CSV/Excel, PDF-счёт (ПЗ 11) + аутентификация JWT и RBAC user/manager/admin (ПЗ 13). Переменная baseUrl = http://localhost:8000. Группа Auth: Register → Login сохраняет accessToken.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -1722,6 +1722,332 @@
       ]
     },
     {
+      "name": "Auth & RBAC (ПЗ 13)",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () { pm.response.to.have.status(201); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set(\"authEmail\", json.email);",
+                  "pm.test(\"No password in response\", function () { pm.expect(json).to.not.have.property(\"password_hash\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"postman_{{$timestamp}}@example.com\",\n  \"name\": \"Postman User\",\n  \"password\": \"StrongPassword123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login (save token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set(\"accessToken\", json.access_token);",
+                  "pm.test(\"Token returned\", function () { pm.expect(json.access_token).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{authEmail}}\",\n  \"password\": \"StrongPassword123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Stats is object\", function () { pm.expect(pm.response.json()).to.be.an(\"object\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "var json = pm.response.json();",
+                  "pm.test(\"Has pagination metadata\", function () {",
+                  "  pm.expect(json).to.have.property(\"items\");",
+                  "  pm.expect(json).to.have.property(\"total\");",
+                  "  pm.expect(json).to.have.property(\"page\");",
+                  "  pm.expect(json).to.have.property(\"per_page\");",
+                  "  pm.expect(json).to.have.property(\"total_pages\");",
+                  "});",
+                  "pm.test(\"Items is array\", function () { pm.expect(json.items).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                ""
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "KPI as regular user -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/dashboard/kpi?period=month",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "dashboard",
+                "kpi"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "month"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Orders without token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/orders/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                ""
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Users as regular user -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                ""
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login wrong password -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Expected error status\", function () { pm.expect(pm.response.code).to.be.oneOf([400, 404, 409]); });",
+                  "pm.test(\"Has error_code\", function () { pm.expect(pm.response.json()).to.have.property(\"error_code\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{authEmail}}\",\n  \"password\": \"WrongPassword1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Validation & errors",
       "item": [
         {
@@ -1913,6 +2239,14 @@
     {
       "key": "baseUrl",
       "value": "http://localhost:8000"
+    },
+    {
+      "key": "authEmail",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
     },
     {
       "key": "categoryId",

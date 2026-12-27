@@ -5,7 +5,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db
-from app.exceptions import BadRequestError, BusinessError, ConflictError, NotFoundError
+from app.exceptions import (
+    BadRequestError,
+    BusinessError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    UnauthorizedError,
+)
 
 # ВАЖНО: все модели должны быть импортированы до Base.metadata.create_all(),
 # иначе SQLAlchemy не узнает о таблицах и не создаст их.
@@ -19,7 +26,7 @@ from app.models import (  # noqa: F401
     User,
 )
 from app.reports.router import router as reports_router
-from app.routers import analytics, categories, orders, products, reviews
+from app.routers import analytics, auth, categories, orders, products, reviews, users
 
 app = FastAPI(title="Shop API", version="0.6.0")
 
@@ -79,6 +86,23 @@ async def bad_request_handler(request: Request, exc: BadRequestError):
     )
 
 
+@app.exception_handler(UnauthorizedError)
+async def unauthorized_handler(request: Request, exc: UnauthorizedError):
+    return JSONResponse(
+        status_code=401,
+        content=_error_payload(detail=exc.message, error_code=exc.error_code),
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+@app.exception_handler(ForbiddenError)
+async def forbidden_handler(request: Request, exc: ForbiddenError):
+    return JSONResponse(
+        status_code=403,
+        content=_error_payload(detail=exc.message, error_code=exc.error_code),
+    )
+
+
 @app.exception_handler(BusinessError)
 async def business_error_handler(request: Request, exc: BusinessError):
     return JSONResponse(
@@ -94,6 +118,8 @@ async def business_error_handler(request: Request, exc: BusinessError):
 # Только для разработки. В продакшене использовать миграции Alembic.
 Base.metadata.create_all(bind=engine)
 
+app.include_router(auth.router)
+app.include_router(users.router)
 app.include_router(categories.router)
 app.include_router(products.router)
 app.include_router(reviews.router)

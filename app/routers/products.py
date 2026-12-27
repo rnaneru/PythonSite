@@ -4,7 +4,9 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import ROLE_MANAGER, require_role
 from app.database import get_db
+from app.models.user import User
 from app.schemas.pagination import PaginatedResponse
 from app.schemas.product import ProductCreate, ProductResponse, ProductUpdate
 from app.services import product_service
@@ -13,7 +15,11 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 
 @router.post("/", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
-def create_product(product: ProductCreate, db: Session = Depends(get_db)):
+def create_product(
+    product: ProductCreate,
+    current_user: User = Depends(require_role(ROLE_MANAGER)),
+    db: Session = Depends(get_db),
+):
     """
     Создать новый товар.
 
@@ -69,7 +75,10 @@ def get_product(product_id: int, db: Session = Depends(get_db)):
 
 @router.put("/{product_id}", response_model=ProductResponse)
 def replace_product(
-    product_id: int, product: ProductCreate, db: Session = Depends(get_db)
+    product_id: int,
+    product: ProductCreate,
+    current_user: User = Depends(require_role(ROLE_MANAGER)),
+    db: Session = Depends(get_db),
 ):
     """Полностью заменить товар (PUT)."""
     return product_service.update_product(db, product_id, product, partial=False)
@@ -77,14 +86,21 @@ def replace_product(
 
 @router.patch("/{product_id}", response_model=ProductResponse)
 def update_product(
-    product_id: int, product: ProductUpdate, db: Session = Depends(get_db)
+    product_id: int,
+    product: ProductUpdate,
+    current_user: User = Depends(require_role(ROLE_MANAGER)),
+    db: Session = Depends(get_db),
 ):
     """Частично обновить товар (PATCH)."""
     return product_service.update_product(db, product_id, product, partial=True)
 
 
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_product(product_id: int, db: Session = Depends(get_db)):
+def delete_product(
+    product_id: int,
+    current_user: User = Depends(require_role(ROLE_MANAGER)),
+    db: Session = Depends(get_db),
+):
     """Удалить товар. Если он есть в заказах — 400."""
     product_service.delete_product(db, product_id)
     return None
